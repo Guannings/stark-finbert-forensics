@@ -48,6 +48,31 @@ python build_index.py
 
 This deduplicates the raw headlines, sorts them by ticker for fast row-group pruning, and writes a compressed parquet index. It only needs to be run once. All tools — including the backtester, which derives its daily sentiment series from this same dataset — share this single data source.
 
+### Data sources and terms
+
+The scored headline file (`STARK_SCORED_FIXED.parquet`) is not distributed with this repository. It holds 85.8 million rows, one per headline and ticker, and 34.0 million after `build_index.py` removes duplicates. It was built from:
+
+| Source | Scored rows | Terms |
+|:---|:---:|:---|
+| [`Brianferrell787/financial-news-multisource`](https://huggingface.co/datasets/Brianferrell787/financial-news-multisource) on Hugging Face (Ferrell, 2025). A gated corpus that unifies FNSPID, Bloomberg/Reuters, New York Times and other public news sets. | 78.6 million | Non-commercial research and education only. No redistribution of article text. Cite the corpus and the original sources listed in its card. |
+| ["Daily Financial News for 6000+ Stocks"](https://www.kaggle.com/datasets/miguelaenlle/massive-stock-news-analysis-db-for-nlpbacktests) on Kaggle (Benzinga headlines, 2009 to 2020). | 4.6 million | See the dataset page. |
+| Additional headlines for April 2023 to February 2026 added by the author, including Google News RSS results. | 2.5 million | Headlines only. |
+
+To rebuild the file you need your own access to these sources under their terms. Because most of the data comes from the first corpus, anything built on it here is for non-commercial research and education only.
+
+Citation for the main corpus, as given in its card:
+
+```bibtex
+@misc{brian_ferrell_2025,
+	author       = { Brian Ferrell },
+	title        = { financial-news-multisource (Revision b509ef6) },
+	year         = 2025,
+	url          = { https://huggingface.co/datasets/Brianferrell787/financial-news-multisource },
+	doi          = { 10.57967/hf/6432 },
+	publisher    = { Hugging Face }
+}
+```
+
 ### Quick Start
 
 ```bash
@@ -284,3 +309,8 @@ In short: the *what* and *why* came from the author; the *how* was accelerated b
 2. **Claude Opus 4.6** (Anthropic) — AI-assisted code implementation, syntax generation, and debugging.
 3. **Gemini** (Google) — AI-assisted code implementation and scaffolding.
 
+---
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The licence covers the code only. The news data is not part of this repository and stays under the terms of its sources (see [Data sources and terms](#data-sources-and-terms)).
