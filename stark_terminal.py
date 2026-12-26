@@ -311,7 +311,7 @@ class StarkTerminal(QMainWindow):
             conf = verdict["confidence"]
             vc = NEON_GREEN if v == "BULLISH" else NEON_RED if v == "BEARISH" else "#FFD700"
             icon = "\u25B2" if v == "BULLISH" else "\u25BC" if v == "BEARISH" else "\u25CF"
-            self.verdict_label.setText(f"{icon} {v}  |  Confidence: {conf}%")
+            self.verdict_label.setText(f"{icon} {v}  |  Strength: {conf}/100")
             self.verdict_label.setStyleSheet(
                 f"color: {vc}; font-size: 16px; font-weight: bold; "
                 f"font-family: monospace; border: none;"
@@ -352,7 +352,7 @@ class StarkTerminal(QMainWindow):
             self.status_label.setStyleSheet(f"color: {NEON_GREEN}; font-family: monospace; font-size: 12px;")
             QApplication.processEvents()
 
-            # ── Signal backtest: trade headlines like this one ───────────
+            # ── Signal backtest: the standing sentiment rule on this ticker ──
             self._run_signal_backtest(ticker, live_score)
 
         except Exception as e:
@@ -360,8 +360,11 @@ class StarkTerminal(QMainWindow):
             self.status_label.setStyleSheet(f"color: {NEON_RED}; font-family: monospace; font-size: 12px;")
 
     def _run_signal_backtest(self, ticker: str, live_score: float | None):
-        """Backtest going long whenever smoothed sentiment >= this headline's
-        FinBERT score (plus the trend filter), and draw the equity curve."""
+        """Backtest the standing rule (3-day sentiment above the default
+        threshold plus the trend filter, filled at the next open) and draw the
+        equity curve. The headline's own score is shown for reference; it is
+        not used as the threshold, because a single headline's score and a
+        3-day average of many headlines are not on the same scale."""
         self.equity_plot.clear()
         if live_score is None:
             self.signal_label.setText("Signal backtest skipped — FinBERT score unavailable.")
@@ -375,7 +378,7 @@ class StarkTerminal(QMainWindow):
                 self.equity_plot.setVisible(False)
                 return
 
-            df = bt.run_backtest(bt.apply_signal(frame, live_score))
+            df = bt.run_backtest(frame)      # the frame carries the default-threshold signal
             m = bt.compute_metrics(df)
             s, b = m["strategy"], m["buyhold"]
 
@@ -383,7 +386,8 @@ class StarkTerminal(QMainWindow):
                 return f"{x * 100:+.1f}%" if x == x else "—"
 
             self.signal_label.setText(
-                f"SIGNAL: long when 3-day sentiment ≥ {live_score:+.3f} (this headline) & price > 50-day SMA."
+                f"SIGNAL: long when 3-day sentiment > {bt.SENTIMENT_THRESHOLD:+.1f} & price > 50-day SMA, "
+                f"filled at the next open (this headline scores {live_score:+.3f})."
                 f"   Strategy: total {pct(s.get('total_return', float('nan')))}, "
                 f"Sharpe {s.get('sharpe', float('nan')):.2f}, maxDD {pct(s.get('max_drawdown', float('nan')))}, "
                 f"{m['n_trades']} trades, {pct(m['exposure'])[1:]} in market"

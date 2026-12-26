@@ -1,0 +1,668 @@
+{
+  "universe": [
+    "AAPL",
+    "AMD",
+    "AMZN",
+    "BA",
+    "BABA",
+    "C",
+    "CVX",
+    "DIS",
+    "GE",
+    "GS",
+    "INTC",
+    "JPM",
+    "KO",
+    "META",
+    "MRK",
+    "MSFT",
+    "NVDA",
+    "ORCL",
+    "PFE",
+    "T",
+    "TSLA",
+    "V",
+    "WFC",
+    "WMT",
+    "XOM"
+  ],
+  "thresholds": [
+    -0.2,
+    -0.1,
+    0.0,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5
+  ],
+  "scorer_change_date": "2023-04-01",
+  "published_last_session": "2026-07-30",
+  "other_model_batch": {
+    "source_file": "sentiment_scores_2026.csv",
+    "reach_in_these_tickers": {
+      "before_change_date": {
+        "index_rows": 539979,
+        "with_other_model_score": 23050,
+        "of_which_averaged_with_this_model": 22229
+      },
+      "from_change_date": {
+        "index_rows": 243640,
+        "with_other_model_score": 181948,
+        "of_which_averaged_with_this_model": 0
+      }
+    }
+  },
+  "coverage": {
+    "AAPL": {
+      "headlines": 95669,
+      "first_headline": "1997-07-15",
+      "last_headline": "2026-02-09",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 39214
+    },
+    "AMD": {
+      "headlines": 22316,
+      "first_headline": "1997-07-15",
+      "last_headline": "2026-02-10",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 7634
+    },
+    "AMZN": {
+      "headlines": 56370,
+      "first_headline": "1997-01-03",
+      "last_headline": "2026-02-10",
+      "first_price": "1997-05-15",
+      "headlines_before_first_price": 2,
+      "headlines_from_scorer_change": 23221
+    },
+    "BA": {
+      "headlines": 30038,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 6739
+    },
+    "BABA": {
+      "headlines": 17581,
+      "first_headline": "2014-07-01",
+      "last_headline": "2024-04-05",
+      "first_price": "2014-09-19",
+      "headlines_before_first_price": 23,
+      "headlines_from_scorer_change": 4298
+    },
+    "C": {
+      "headlines": 32261,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 5975
+    },
+    "CVX": {
+      "headlines": 16986,
+      "first_headline": "2001-10-10",
+      "last_headline": "2024-04-06",
+      "first_price": "2001-07-02",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 3911
+    },
+    "DIS": {
+      "headlines": 29263,
+      "first_headline": "1997-07-22",
+      "last_headline": "2024-04-05",
+      "first_price": "1997-04-14",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 3152
+    },
+    "GE": {
+      "headlines": 17926,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 1363
+    },
+    "GS": {
+      "headlines": 23533,
+      "first_headline": "1999-05-03",
+      "last_headline": "2024-04-06",
+      "first_price": "1999-05-04",
+      "headlines_before_first_price": 2,
+      "headlines_from_scorer_change": 5386
+    },
+    "INTC": {
+      "headlines": 44480,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 6742
+    },
+    "JPM": {
+      "headlines": 32173,
+      "first_headline": "1997-07-25",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-16",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 6714
+    },
+    "KO": {
+      "headlines": 19218,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 2670
+    },
+    "META": {
+      "headlines": 24000,
+      "first_headline": "2000-02-29",
+      "last_headline": "2026-02-10",
+      "first_price": "2012-05-18",
+      "headlines_before_first_price": 1,
+      "headlines_from_scorer_change": 17913
+    },
+    "MRK": {
+      "headlines": 16995,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-05",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 2261
+    },
+    "MSFT": {
+      "headlines": 75159,
+      "first_headline": "1997-07-15",
+      "last_headline": "2026-02-10",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 28634
+    },
+    "NVDA": {
+      "headlines": 33508,
+      "first_headline": "1999-02-23",
+      "last_headline": "2026-02-10",
+      "first_price": "1999-01-22",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 22655
+    },
+    "ORCL": {
+      "headlines": 18430,
+      "first_headline": "1997-08-01",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-23",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 2597
+    },
+    "PFE": {
+      "headlines": 17582,
+      "first_headline": "1997-07-28",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-21",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 2844
+    },
+    "T": {
+      "headlines": 35559,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-05",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 5339
+    },
+    "TSLA": {
+      "headlines": 42928,
+      "first_headline": "1999-11-30",
+      "last_headline": "2026-02-10",
+      "first_price": "2010-06-29",
+      "headlines_before_first_price": 1,
+      "headlines_from_scorer_change": 28643
+    },
+    "V": {
+      "headlines": 18683,
+      "first_headline": "1999-10-26",
+      "last_headline": "2024-04-06",
+      "first_price": "2008-03-19",
+      "headlines_before_first_price": 972,
+      "headlines_from_scorer_change": 3432
+    },
+    "WFC": {
+      "headlines": 18863,
+      "first_headline": "1997-07-15",
+      "last_headline": "2024-04-06",
+      "first_price": "1997-04-07",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 2611
+    },
+    "WMT": {
+      "headlines": 21786,
+      "first_headline": "1997-01-03",
+      "last_headline": "2024-04-06",
+      "first_price": "1996-09-25",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 5427
+    },
+    "XOM": {
+      "headlines": 22312,
+      "first_headline": "1999-12-01",
+      "last_headline": "2024-04-06",
+      "first_price": "1999-08-23",
+      "headlines_before_first_price": 0,
+      "headlines_from_scorer_change": 4265
+    }
+  },
+  "ticker_tag_example": {
+    "ticker": "META",
+    "before": "2022-06-09",
+    "headlines": 4059,
+    "mention_facebook": 1015
+  },
+  "setups": {
+    "as_published": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.5146098951050854,
+        "trend": 0.26878544760131917,
+        "news": 0.43861185101382494,
+        "sentiment": 0.05920672306677728,
+        "news_and_trend": 0.21999629230267398,
+        "sentiment_and_trend": -0.011923852173268874
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.5146098951050854,
+        "trend": 0.3978376064530638,
+        "news": 0.45566045943057354,
+        "sentiment": 0.3771076052975382,
+        "news_and_trend": 0.3507478766183626,
+        "sentiment_and_trend": 0.31107642393439344
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 3,
+      "beats_buy_and_hold": {
+        "trend": 3,
+        "news": 4,
+        "sentiment": 0,
+        "news_and_trend": 2,
+        "sentiment_and_trend": 0
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5833685754155291,
+        "news": 0.879321177581514,
+        "sentiment": 0.48869720997634764,
+        "news_and_trend": 0.51499922489135,
+        "sentiment_and_trend": 0.31440987716557933
+      }
+    },
+    "same_close_trimmed": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.4822297144426785,
+        "trend": 0.2489311881885943,
+        "news": 0.4651932656905771,
+        "sentiment": 0.0659852087127921,
+        "news_and_trend": 0.23558510418776116,
+        "sentiment_and_trend": -0.00909342224810179
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.4822297144426785,
+        "trend": 0.3795935919131419,
+        "news": 0.4829197885452702,
+        "sentiment": 0.3990005838275248,
+        "news_and_trend": 0.372773168666795,
+        "sentiment_and_trend": 0.3298298653310181
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 3,
+      "beats_buy_and_hold": {
+        "trend": 4,
+        "news": 11,
+        "sentiment": 0,
+        "news_and_trend": 5,
+        "sentiment_and_trend": 1
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5855674588404255,
+        "news": 0.9646363463344596,
+        "sentiment": 0.5368177089304376,
+        "news_and_trend": 0.5652553708720317,
+        "sentiment_and_trend": 0.34521449072171334
+      }
+    },
+    "next_open_all_dates": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.4822297144426785,
+        "trend": 0.25137153436708815,
+        "news": 0.4657310723794075,
+        "sentiment": 0.06908689382050637,
+        "news_and_trend": 0.2382475900383395,
+        "sentiment_and_trend": -0.014712469743272316
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.4822297144426785,
+        "trend": 0.38148583650930523,
+        "news": 0.48247310668856697,
+        "sentiment": 0.40036608380654626,
+        "news_and_trend": 0.3743109388332984,
+        "sentiment_and_trend": 0.31804811632636637
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 2,
+      "beats_buy_and_hold": {
+        "trend": 5,
+        "news": 12,
+        "sentiment": 0,
+        "news_and_trend": 5,
+        "sentiment_and_trend": 0
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5855674588404255,
+        "news": 0.9679361944585263,
+        "sentiment": 0.5387219817856613,
+        "news_and_trend": 0.5669232306800397,
+        "sentiment_and_trend": 0.34721628049911113
+      }
+    },
+    "pre_open_all_dates": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.4826710220185727,
+        "trend": 0.25287678205637804,
+        "news": 0.4680114342350627,
+        "sentiment": 0.06775274439707864,
+        "news_and_trend": 0.24026202173454547,
+        "sentiment_and_trend": -0.02296543105557358
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.4826710220185727,
+        "trend": 0.3829583196994139,
+        "news": 0.4845836403903971,
+        "sentiment": 0.39974469554826475,
+        "news_and_trend": 0.37612605173524266,
+        "sentiment_and_trend": 0.31015921480485925
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 2,
+      "beats_buy_and_hold": {
+        "trend": 5,
+        "news": 11,
+        "sentiment": 0,
+        "news_and_trend": 5,
+        "sentiment_and_trend": 0
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5855929093958074,
+        "news": 0.968155069409822,
+        "sentiment": 0.5382187762270929,
+        "news_and_trend": 0.567142606638541,
+        "sentiment_and_trend": 0.34728786421461116
+      }
+    },
+    "next_open": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.251982504873231,
+        "news": 0.44204664811483646,
+        "sentiment": 0.04910925530136479,
+        "news_and_trend": 0.24124208023778615,
+        "sentiment_and_trend": -0.007032573338082868
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.3821582436223784,
+        "news": 0.45984701702688396,
+        "sentiment": 0.3823170672049535,
+        "news_and_trend": 0.37811205094006584,
+        "sentiment_and_trend": 0.3272072358590667
+      },
+      "sentiment_beats_news": 1,
+      "sentiment_and_trend_beats_news_and_trend": 3,
+      "beats_buy_and_hold": {
+        "trend": 5,
+        "news": 11,
+        "sentiment": 1,
+        "news_and_trend": 6,
+        "sentiment_and_trend": 2
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5830268604903018,
+        "news": 0.9631400712299445,
+        "sentiment": 0.5233674782638558,
+        "news_and_trend": 0.5616190154287591,
+        "sentiment_and_trend": 0.33651240496707807
+      }
+    },
+    "next_open_one_model": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.251982504873231,
+        "news": 0.44204664811483646,
+        "sentiment": 0.04472017970132545,
+        "news_and_trend": 0.24124208023778615,
+        "sentiment_and_trend": -0.00714624380743301
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.3821582436223784,
+        "news": 0.45984701702688396,
+        "sentiment": 0.37769025193092143,
+        "news_and_trend": 0.37811205094006584,
+        "sentiment_and_trend": 0.32715394754021715
+      },
+      "sentiment_beats_news": 1,
+      "sentiment_and_trend_beats_news_and_trend": 3,
+      "beats_buy_and_hold": {
+        "trend": 5,
+        "news": 11,
+        "sentiment": 1,
+        "news_and_trend": 6,
+        "sentiment_and_trend": 2
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5830268604903018,
+        "news": 0.9631400712299445,
+        "sentiment": 0.523606868118541,
+        "news_and_trend": 0.5616190154287591,
+        "sentiment_and_trend": 0.3366685263988445
+      }
+    },
+    "next_open_one_model_all_dates": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.4733732500140221,
+        "trend": 0.25115901270741825,
+        "news": 0.4554325676366204,
+        "sentiment": 0.05405836201029697,
+        "news_and_trend": 0.23993262998140316,
+        "sentiment_and_trend": -0.010275801306695172
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.4733732500140221,
+        "trend": 0.3814297895844581,
+        "news": 0.47283783917790634,
+        "sentiment": 0.3872403495965656,
+        "news_and_trend": 0.37659063699562695,
+        "sentiment_and_trend": 0.3231265039671883
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 2,
+      "beats_buy_and_hold": {
+        "trend": 4,
+        "news": 11,
+        "sentiment": 0,
+        "news_and_trend": 5,
+        "sentiment_and_trend": 2
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5834574904973922,
+        "news": 0.9648628520200727,
+        "sentiment": 0.5281841410686934,
+        "news_and_trend": 0.5630877630690345,
+        "sentiment_and_trend": 0.3395286656359878
+      }
+    }
+  },
+  "ticker_split": {
+    "train": [
+      "AAPL",
+      "AMZN",
+      "BABA",
+      "CVX",
+      "GE",
+      "INTC",
+      "KO",
+      "MRK",
+      "NVDA",
+      "PFE",
+      "TSLA",
+      "WFC",
+      "XOM"
+    ],
+    "test": [
+      "AMD",
+      "BA",
+      "C",
+      "DIS",
+      "GS",
+      "JPM",
+      "META",
+      "MSFT",
+      "ORCL",
+      "T",
+      "V",
+      "WMT"
+    ],
+    "train_scores": {
+      "-0.2": 0.11457927041106843,
+      "-0.1": 0.05597570052436539,
+      "0.0": 0.02216633520827804,
+      "0.1": -0.06521528573333947,
+      "0.2": -0.14038872509543937,
+      "0.3": -0.08434531551750377,
+      "0.4": -0.1387957682676933,
+      "0.5": -0.146221112670332
+    },
+    "test_scores": {
+      "-0.2": 0.025852769263877733,
+      "-0.1": -0.002237745221260516,
+      "0.0": -0.03866472426330717,
+      "0.1": -0.1834151208386514,
+      "0.2": -0.23762324761472145,
+      "0.3": -0.26599505795833367,
+      "0.4": -0.22852327262399807,
+      "0.5": -0.12839679001438484
+    },
+    "train_pick": -0.2,
+    "test_pick": -0.2,
+    "test_sharpe_at_train_pick": 0.025852769263877733
+  },
+  "time_split": {
+    "split_date": "2011-06-09",
+    "early_scores": {
+      "-0.2": -0.06216687551228199,
+      "-0.1": -0.10630228157599897,
+      "0.0": -0.12670098102574254,
+      "0.1": -0.14203460395793582,
+      "0.2": -0.19427396014454248,
+      "0.3": -0.1665564207721812,
+      "0.4": -0.15851251105173336,
+      "0.5": -0.16179153610663685
+    },
+    "late_scores": {
+      "-0.2": 0.11542828707093587,
+      "-0.1": 0.052180227682452555,
+      "0.0": 0.005625551401555822,
+      "0.1": -0.12789872649804937,
+      "0.2": -0.22301912045480077,
+      "0.3": -0.24496315436230584,
+      "0.4": -0.23671326617086572,
+      "0.5": -0.1852686175262048
+    },
+    "early_pick": -0.2,
+    "late_sharpe_at_early_pick": 0.11542828707093587,
+    "late_buy_and_hold": 0.5796327494013951,
+    "late_trend": 0.29902335357472726
+  },
+  "shifted_gate": {
+    "draws": 500,
+    "min_shift_sessions": 250,
+    "sentiment": {
+      "time_in_market": {
+        "real": 0.5238236317429948,
+        "slid_mean": 0.5238236317429948
+      },
+      "turnover_per_year": {
+        "real": 43.907934687193354,
+        "slid_mean": 44.39007362963015
+      },
+      "net": {
+        "real": 0.04910925530136479,
+        "slid_mean": 0.019140026731019447,
+        "slid_p05": -0.03240916690542914,
+        "slid_p95": 0.06783792205814386,
+        "share_of_slid_at_least_as_good": 0.164
+      },
+      "gross": {
+        "real": 0.3823170672049535,
+        "slid_mean": 0.3355234403001923,
+        "slid_p05": 0.2835935147244055,
+        "slid_p95": 0.3851670981666923,
+        "share_of_slid_at_least_as_good": 0.066
+      }
+    },
+    "sentiment_and_trend": {
+      "time_in_market": {
+        "real": 0.3366354642165987,
+        "slid_mean": 0.3366354642165987
+      },
+      "turnover_per_year": {
+        "real": 32.87823266810528,
+        "slid_mean": 35.557548170449294
+      },
+      "net": {
+        "real": -0.007032573338082868,
+        "slid_mean": -0.06499650834180835,
+        "slid_p05": -0.11160976029850007,
+        "slid_p95": -0.022696496417698758,
+        "share_of_slid_at_least_as_good": 0.01
+      },
+      "gross": {
+        "real": 0.3272072358590667,
+        "slid_mean": 0.2894599531665479,
+        "slid_p05": 0.243549337124396,
+        "slid_p95": 0.3331611633588714,
+        "share_of_slid_at_least_as_good": 0.078
+      }
+    }
+  },
+  "old_stage_two": {
+    "clearly_positive_headline": {
+      "threshold": 0.66,
+      "time_in_market": 0.025062372761422046
+    },
+    "clearly_negative_headline": {
+      "threshold": -0.8,
+      "time_in_market": 0.5478141019266066
+    },
+    "trend_filter_alone": {
+      "time_in_market": 0.5830268604903018
+    },
+    "default_threshold": {
+      "threshold": 0.0,
+      "time_in_market": 0.33651240496707807
+    }
+  }
+}

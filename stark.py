@@ -3,15 +3,23 @@
 STARK — unified flow: headline → historical evidence → verdict → equity curve.
 
 One command answers the whole question: what does this headline mean for the
-stock, and would trading news like it have made money?
+stock, and would trading this stock on its news sentiment have made money?
 
-    python stark.py AAPL "Apple crushes quarterly estimates"
+    python stark.py AAPL "Apple tops quarterly estimates"
 
 Stage 1 is the analyzer: FinBERT score, semantically similar historical
-headlines, forward returns, and a verdict. Stage 2 turns the headline into a
-strategy: go long whenever the ticker's 3-day smoothed news sentiment reaches
-this headline's FinBERT level (with the 50-day trend filter), executed
-next-day with transaction costs — and shows the equity curve vs buy-and-hold.
+headlines, forward returns, and a verdict. Stage 2 backtests the standing
+sentiment rule on the ticker: long while its 3-day smoothed news sentiment is
+positive and price is above the 50-day trend, decided after the close and
+filled at the next open, with transaction costs — and shows the equity curve
+vs buy-and-hold. The headline's own score is drawn on the chart for reference.
+
+Until December 2026 stage 2 used the headline's FinBERT score as the rule's
+threshold. A clearly positive headline (about +0.66) then gave a rule that was
+in the market on about 2% of days, and a clearly negative one a rule that was
+little more than the trend filter. The README's validation section reports
+what the standing rule is worth: averaged over 25 large caps it does not
+beat buy-and-hold.
 """
 
 import argparse
@@ -39,12 +47,16 @@ def run(ticker: str, headline: str, top_n: int = 20,
         console.print(f"[{ha.NEON_YELLOW}]FinBERT unavailable — skipping signal backtest.[/]")
         return result
 
-    # ── Stage 2: trade headlines like this one ───────────────────────────
+    # ── Stage 2: the standing sentiment rule on this ticker ──────────────
     console.print(Panel(
         f"[bold {ha.NEON_CYAN}]SIGNAL BACKTEST[/]\n"
-        f"[{ha.TEXT_COLOR}]Long {ticker} whenever 3-day news sentiment ≥ this headline's "
-        f"FinBERT score ({live_score:+.3f}) and price is above the 50-day trend.\n"
-        f"Next-day fills, 15 bps costs, volatility-targeted sizing.[/]",
+        f"[{ha.TEXT_COLOR}]Long {ticker} while its 3-day news sentiment is above "
+        f"{bt.SENTIMENT_THRESHOLD:+.1f} and price is above the 50-day trend.\n"
+        f"Decided after the close, filled at the next open, 15 bps costs, "
+        f"volatility-targeted sizing.[/]\n"
+        f"[{ha.DIM_TEXT}]This headline scores {live_score:+.3f}. The chart marks that level and shades "
+        f"the days the 3-day sentiment was at least as high; the rule above does not use it.\n"
+        f"Averaged over 25 large caps this rule does not beat buy-and-hold (README, Validation).[/]",
         border_style=ha.NEON_CYAN, padding=(0, 2),
     ))
 
@@ -53,7 +65,7 @@ def run(ticker: str, headline: str, top_n: int = 20,
         console.print(f"[{ha.NEON_RED}]No daily sentiment history for {ticker} — cannot backtest.[/]")
         return result
 
-    df = bt.run_backtest(bt.apply_signal(frame, live_score))
+    df = bt.run_backtest(frame)          # the frame carries the default-threshold signal
     metrics = bt.compute_metrics(df)
     bt.print_metrics(ticker, metrics)
 
@@ -61,7 +73,7 @@ def run(ticker: str, headline: str, top_n: int = 20,
     result["backtest_metrics"] = metrics
 
     if show_chart:
-        bt.plot_ticker_forensics(ticker, df, headline_overlay=headline, threshold=live_score)
+        bt.plot_ticker_forensics(ticker, df, headline_overlay=headline)
 
     return result
 
@@ -98,7 +110,8 @@ def main():
         if not ticker or not headline:
             return
 
-    date_from, date_to = ha.parse_time_window(args.window, args.since, args.until)
+    date_from, date_to = ha.parse_time_window(args.window, args.since, args.until,
+                                              ticker=ticker.strip().upper())
     run(ticker, headline, top_n=args.top_n,
         date_from=date_from, date_to=date_to,
         method="lexical" if args.lexical else "auto",

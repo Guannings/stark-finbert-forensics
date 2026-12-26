@@ -27,3 +27,6 @@ venv/
 .stark_data_dir
 embed_cache/
 *.npz
+
+# Committed result tables (every other *.csv stays ignored)
+!results/*.csv

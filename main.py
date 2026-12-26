@@ -15,13 +15,13 @@ BANNER = """
 |____/  |_/_/   \\_|_| \\_|_|\\_\\
 
   Sentiment Analysis Suite
-  From a headline to a verdict to an equity curve — grounded in 85M+ scored headlines.
+  From a headline to a verdict to an equity curve — over 34M indexed, FinBERT-scored headlines.
 """
 
 TOOLS = {
     "1": {
         "name": "Unified Flow",
-        "desc": "Headline -> verdict -> equity curve of trading that signal (start here)",
+        "desc": "Headline -> verdict, then the sentiment rule's equity curve for that ticker (start here)",
         "module": "stark",
     },
     "2": {

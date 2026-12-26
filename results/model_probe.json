@@ -1,0 +1,182 @@
+{
+  "model": "ProsusAI/finbert",
+  "score": "P(positive) - P(negative)",
+  "headlines": [
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple tops quarterly estimates",
+      "score": 0.662
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple exceeds quarterly estimates",
+      "score": 0.699
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple beats quarterly earnings estimates",
+      "score": 0.409
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple reports record quarterly revenue",
+      "score": 0.692
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple crushes quarterly estimates",
+      "score": -0.797
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple smashes quarterly estimates",
+      "score": -0.868
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple destroys quarterly estimates",
+      "score": -0.847
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple blows past quarterly estimates",
+      "score": -0.431
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple shares skyrocket after earnings",
+      "score": -0.66
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Nvidia crushes expectations as AI demand surges",
+      "score": -0.913
+    },
+    {
+      "group": "good news, read as neutral",
+      "headline": "Apple raises full-year guidance",
+      "score": -0.019
+    },
+    {
+      "group": "good news, read as neutral",
+      "headline": "Apple shares soar after earnings",
+      "score": 0.048
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple misses quarterly estimates",
+      "score": -0.746
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple falls short of quarterly estimates",
+      "score": -0.933
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple cuts full-year guidance",
+      "score": -0.893
+    }
+  ],
+  "search_model": "BAAI/bge-base-en-v1.5",
+  "similarity": {
+    "query": "Apple tops forecasts",
+    "floor": 0.55,
+    "rows": [
+      {
+        "group": "same meaning",
+        "headline": "Apple beats estimates",
+        "similarity": 0.78
+      },
+      {
+        "group": "same meaning",
+        "headline": "iPhone sales help Apple beat estimates",
+        "similarity": 0.7
+      },
+      {
+        "group": "opposite meaning",
+        "headline": "Apple falls short of forecasts",
+        "similarity": 0.8
+      },
+      {
+        "group": "opposite meaning",
+        "headline": "Apple misses forecasts",
+        "similarity": 0.8
+      }
+    ]
+  },
+  "stored_scores": {
+    "this_model": "ProsusAI/finbert",
+    "other_model": "yiyanghkust/finbert-tone",
+    "other_model_source_file": "sentiment_scores_2026.csv",
+    "change_date": "2023-04-01",
+    "sample": {
+      "headlines_per_group": 300,
+      "max_characters": 160,
+      "tolerance": 0.02,
+      "tickers": 452
+    },
+    "groups": [
+      {
+        "source": "sentiment_scores_2026.csv",
+        "dated": "before",
+        "rows": 1333303,
+        "share_within_0.01_of_zero": 0.883,
+        "headlines": 300,
+        "this_model_reproduces": 0.133,
+        "other_model_reproduces": 1.0
+      },
+      {
+        "source": "sentiment_scores_2026.csv",
+        "dated": "from",
+        "rows": 2522782,
+        "share_within_0.01_of_zero": 0.675,
+        "headlines": 300,
+        "this_model_reproduces": 0.083,
+        "other_model_reproduces": 1.0
+      },
+      {
+        "source": "all other sources",
+        "dated": "before",
+        "rows": 76872619,
+        "share_within_0.01_of_zero": 0.079,
+        "headlines": 300,
+        "this_model_reproduces": 1.0,
+        "other_model_reproduces": 0.163
+      },
+      {
+        "source": "all other sources",
+        "dated": "from",
+        "rows": 5023889,
+        "share_within_0.01_of_zero": 0.033,
+        "headlines": 300,
+        "this_model_reproduces": 1.0,
+        "other_model_reproduces": 0.107
+      }
+    ],
+    "other_model_rows": 3856085,
+    "index": {
+      "rows": 33969219,
+      "with_other_model_score": 3856082,
+      "share_with_other_model_score": 0.114,
+      "by_date": {
+        "before": {
+          "rows": 30313028,
+          "other_model_only": 80627,
+          "averaged_with_this_model": 1253343,
+          "share_with_other_model_score": 0.044,
+          "mean_shift_where_averaged": 0.067,
+          "share_changing_sign_where_averaged": 0.003
+        },
+        "from": {
+          "rows": 3656191,
+          "other_model_only": 2521118,
+          "averaged_with_this_model": 994,
+          "share_with_other_model_score": 0.69,
+          "mean_shift_where_averaged": 0.252,
+          "share_changing_sign_where_averaged": 0.032
+        }
+      }
+    }
+  }
+}
