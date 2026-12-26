@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Headline Sentiment Analyzer — Dataset-Powered
-Type a news headline + ticker → get a verdict grounded in 85M+ historical headlines.
+Type a news headline + ticker → see how FinBERT scores it, which past headlines
+for that ticker resemble it, and what the stock did after them.
 """
 
 import sys
@@ -57,6 +58,14 @@ def _resolve_data_dir() -> str:
 DATA_DIR = _resolve_data_dir()
 PARQUET_PATH = os.path.join(DATA_DIR, "STARK_SCORED_FIXED.parquet")
 INDEX_PATH = os.path.join(DATA_DIR, "headline_index.parquet")
+
+# The stored scores come from two models. Headlines dated before this were
+# scored with ProsusAI/finbert, the model used for live scoring here. Those
+# dated from it on were scored with yiyanghkust/finbert-tone, which calls most
+# news headlines neutral (a score near zero) and is far more extreme on the
+# rest. The two are not on the same scale. See "Known weaknesses" in the README;
+# model_probe.py --stored shows how this was established.
+SCORER_CHANGE_DATE = pd.Timestamp("2023-04-01")
 
 # ── FinBERT lazy singleton ───────────────────────────────────────────────────
 _finbert_cache = {}
@@ -133,8 +142,42 @@ def extract_keywords(headline: str) -> list[str]:
     return keywords
 
 
-def parse_time_window(window: str | None, since: str | None, until: str | None) -> tuple[datetime | None, datetime | None]:
-    """Convert --window / --since / --until into (date_from, date_to) datetimes."""
+_data_end_cache = {}
+
+
+def data_end_date(ticker: str | None = None) -> datetime | None:
+    """Date of the newest headline for a ticker, or in the whole dataset when
+    no ticker is given (None if there is no data)."""
+    key = ticker.upper() if ticker else None
+    if key not in _data_end_cache:
+        value = None
+        src = INDEX_PATH if os.path.exists(INDEX_PATH) else PARQUET_PATH
+        if os.path.exists(src):
+            con = duckdb.connect()
+            try:
+                if key:
+                    value = con.execute("SELECT MAX(date) FROM read_parquet($1) WHERE ticker = $2",
+                                        [src, key]).fetchone()[0]
+                else:
+                    value = con.execute("SELECT MAX(date) FROM read_parquet($1)", [src]).fetchone()[0]
+            except Exception:
+                value = None
+            finally:
+                con.close()
+        _data_end_cache[key] = pd.Timestamp(value).to_pydatetime() if value is not None else None
+    return _data_end_cache[key]
+
+
+def parse_time_window(window: str | None, since: str | None, until: str | None,
+                      now: datetime | None = None,
+                      ticker: str | None = None) -> tuple[datetime | None, datetime | None]:
+    """Convert --window / --since / --until into (date_from, date_to) datetimes.
+
+    A window such as "1y" is counted back from the newest headline for the
+    ticker (or in the dataset, if no ticker is given), not from today. The data
+    stops at a fixed date, and for many tickers well before that, so a window
+    measured from today would come back empty.
+    """
     date_from, date_to = None, None
 
     if since:
@@ -143,7 +186,7 @@ def parse_time_window(window: str | None, since: str | None, until: str | None) 
         date_to = datetime.strptime(until, "%Y-%m-%d")
 
     if window:
-        now = datetime.now()
+        now = now or data_end_date(ticker) or data_end_date() or datetime.now()
         mapping = {"1w": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365}
         days = mapping.get(window.lower())
         if days:
@@ -318,13 +361,58 @@ def find_similar_headlines(ticker: str, keywords: list[str], top_n: int = 20,
     return df
 
 
+HORIZONS = (("1d", 1), ("5d", 5), ("10d", 10))
+BASELINE_SESSIONS = 250      # "usual move": the stock's average over the year before a headline
+MAX_ENTRY_GAP_DAYS = 7       # a headline with no session within a week has no price to go with it
+
+
+def forward_returns_from_prices(prices: pd.DataFrame, dates: pd.Series) -> dict:
+    """Forward returns, in percent, for each headline date from open/close prices.
+
+    A headline dated D is taken to be tradable at the open of the first session
+    after D, the same rule the backtester uses, so nothing here is earned
+    before the headline existed. The k-session return runs from that open to
+    the close k sessions on. A headline with no session in the week after it
+    (dated before the stock was listed, say) is left out.
+
+    Each row also carries "<horizon>_base": the stock's average return over the
+    same horizon for entries in the 250 sessions before this one. A stock that
+    rises most weeks shows positive returns after almost any headline; the
+    baseline is what makes the follow-through comparable.
+    """
+    open_, close = prices["Open"].sort_index(), prices["Close"].sort_index()
+    forward, usual = {}, {}
+    for label, k in HORIZONS:
+        forward[label] = (close.shift(-(k - 1)) / open_ - 1) * 100
+        # windows that had finished before the entry session
+        usual[label] = forward[label].shift(k).rolling(BASELINE_SESSIONS, min_periods=60).mean()
+
+    returns = {}
+    for d in dates:
+        d_norm = pd.Timestamp(d).normalize()
+        later = close.index[close.index > d_norm]          # first session after the headline's date
+        if len(later) == 0:
+            continue
+        entry = later[0]
+        if (entry - d_norm).days > MAX_ENTRY_GAP_DAYS:
+            continue
+        row = {}
+        for label, _ in HORIZONS:
+            value, base = forward[label].loc[entry], usual[label].loc[entry]
+            row[label] = float(value) if pd.notna(value) else None
+            row[label + "_base"] = float(base) if pd.notna(base) else None
+        returns[d_norm] = row
+    return returns
+
+
 def compute_forward_returns(ticker: str, dates: pd.Series) -> dict:
-    """Single yfinance bulk download, then index-based forward return lookups."""
+    """Single yfinance bulk download, then forward returns per headline date
+    (see forward_returns_from_prices)."""
     if dates.empty:
         return {}
 
-    min_date = dates.min() - timedelta(days=5)
-    max_date = dates.max() + timedelta(days=20)
+    min_date = dates.min() - timedelta(days=400)     # a year of history for the baseline
+    max_date = dates.max() + timedelta(days=25)
     today = datetime.now()
     if max_date > today:
         max_date = today
@@ -340,40 +428,26 @@ def compute_forward_returns(ticker: str, dates: pd.Series) -> dict:
     except Exception:
         return {}
 
-    if prices.empty:
+    if prices is None or prices.empty:
         return {}
 
     if isinstance(prices.columns, pd.MultiIndex):
         prices = prices.xs(ticker.upper(), axis=1, level=1)
 
     prices.index = prices.index.tz_localize(None).normalize()
-    close = prices["Close"].sort_index()
-
-    returns = {}
-    for d in dates:
-        d_norm = pd.Timestamp(d).normalize()
-        # Find nearest trading day on or after the headline date
-        future_dates = close.index[close.index >= d_norm]
-        if len(future_dates) == 0:
-            continue
-        base_idx = close.index.get_loc(future_dates[0])
-        base_price = close.iloc[base_idx]
-
-        row = {}
-        for label, offset in [("1d", 1), ("5d", 5), ("10d", 10)]:
-            target_idx = base_idx + offset
-            if target_idx < len(close):
-                row[label] = ((close.iloc[target_idx] - base_price) / base_price) * 100
-            else:
-                row[label] = None
-        returns[d_norm] = row
-
-    return returns
+    return forward_returns_from_prices(prices, dates)
 
 
 def compute_verdict(matches: pd.DataFrame, returns: dict,
                     recency_half_life_days: int = 180) -> dict:
-    """Sentiment distribution + price outcomes → verdict dict."""
+    """Sentiment distribution + price outcomes → verdict dict.
+
+    The price leg uses the follow-through after the matched headlines MINUS
+    the stock's usual move over the same horizon (excess_*), so a stock that
+    simply trends up does not read as bullish after every headline. avg_* are
+    the raw averages. "confidence" is the size of the composite score,
+    discounted for thin samples; it is a strength reading, not a probability.
+    """
     result = {
         "verdict": "NEUTRAL",
         "confidence": 0,
@@ -383,6 +457,11 @@ def compute_verdict(matches: pd.DataFrame, returns: dict,
         "avg_1d": None,
         "avg_5d": None,
         "avg_10d": None,
+        "excess_1d": None,
+        "excess_5d": None,
+        "excess_10d": None,
+        "effective_matches": 0.0,
+        "distinct_dates": 0,
         "recency_weighted": False,
     }
 
@@ -393,6 +472,7 @@ def compute_verdict(matches: pd.DataFrame, returns: dict,
 
     # Recency weighting via exponential decay
     weight_by_date = {}
+    weights = np.ones(len(matches))
     if "date" in matches.columns and matches["date"].notna().any():
         now = pd.Timestamp.now().normalize()
         match_dates = pd.to_datetime(matches["date"])
@@ -408,23 +488,40 @@ def compute_verdict(matches: pd.DataFrame, returns: dict,
         result["avg_sentiment"] = scores.mean()
     result["pct_bullish"] = (scores > 0.1).mean() * 100
     result["pct_bearish"] = (scores < -0.1).mean() * 100
+    # How many separate events the weighted averages really rest on. Several
+    # matches are often the same story on the same day, and with a 180-day
+    # half-life events spread over years can count for two or three.
+    per_event = np.array(list(weight_by_date.values())) if weight_by_date else weights
+    result["distinct_dates"] = len(per_event)
+    result["effective_matches"] = float(per_event.sum() ** 2 / (per_event ** 2).sum())
 
     # Sentiment signal: scale from -1..+1 to -100..+100
     sent_signal = max(-1, min(1, result["avg_sentiment"])) * 100
 
-    # Price signal from forward returns (same recency weights as sentiment)
+    # Price signal from forward returns (same recency weights as sentiment),
+    # measured against the stock's usual move where that is available.
     price_signal = 0.0
     price_count = 0
     for period in ["1d", "5d", "10d"]:
-        vals, ws = [], []
+        vals, ws, excess, excess_ws = [], [], [], []
         for d, r in returns.items():
             if r.get(period) is not None:
+                w = weight_by_date.get(d, 1.0)
                 vals.append(r[period])
-                ws.append(weight_by_date.get(d, 1.0))
+                ws.append(w)
+                if r.get(period + "_base") is not None:
+                    excess.append(r[period] - r[period + "_base"])
+                    excess_ws.append(w)
         if vals:
             avg = float(np.average(vals, weights=ws))
             result[f"avg_{period}"] = avg
-            price_signal += avg
+            # Use the excess only when the dates that have a baseline carry at
+            # least half of the weight; a few old dates must not stand in for
+            # recent ones that have none.
+            if excess and sum(excess_ws) >= 0.5 * sum(ws):
+                result[f"excess_{period}"] = float(np.average(excess, weights=excess_ws))
+            used = result[f"excess_{period}"]
+            price_signal += used if used is not None else avg
             price_count += 1
 
     if price_count > 0:
@@ -436,9 +533,10 @@ def compute_verdict(matches: pd.DataFrame, returns: dict,
     else:
         composite = sent_signal
 
-    # Confidence: signal magnitude, discounted when the sample is thin.
-    # A NEUTRAL verdict on 3 matches reads low, not a baked-in 50%+.
-    sample_factor = min(1.0, len(matches) / 20)
+    # Strength: signal magnitude, discounted when the sample is thin. The
+    # sample is the effective number of matches after recency weighting, so a
+    # verdict that leans on two recent headlines reads low.
+    sample_factor = min(1.0, result["effective_matches"] / 20)
     result["confidence"] = int(round(min(95.0, abs(composite)) * sample_factor))
 
     if composite > 10:
@@ -474,7 +572,8 @@ def render_output(ticker: str, headline: str, keywords: list[str],
 
     verdict_text = Text()
     verdict_text.append(f"  {icon} HISTORICALLY {v}", style=f"bold {color}")
-    verdict_text.append(f"   Confidence: {conf}%", style=TEXT_COLOR)
+    verdict_text.append(f"   Strength: {conf}/100", style=TEXT_COLOR)
+    verdict_text.append(f"   ({verdict.get('effective_matches', 0):.1f} effective events)", style=DIM_TEXT)
     if recency_tag:
         verdict_text.append(recency_tag, style=DIM_TEXT)
 
@@ -491,7 +590,12 @@ def render_output(ticker: str, headline: str, keywords: list[str],
     else:
         kw_str = ", ".join(keywords) if keywords else "(none)"
         console.print(f"  [{DIM_TEXT}]Keywords: {kw_str}[/]")
-    console.print(f"  [{DIM_TEXT}]Matches found: {len(matches)}[/]")
+    console.print(f"  [{DIM_TEXT}]Matches found: {len(matches)} on {verdict.get('distinct_dates', 0)} distinct dates[/]")
+    if not matches.empty and "date" in matches.columns:
+        late = int((pd.to_datetime(matches["date"]) >= SCORER_CHANGE_DATE).sum())
+        if late:
+            console.print(f"  [{NEON_YELLOW}]{late} of them are dated from April 2023 on: their stored scores come "
+                          f"from a different model and are not on the live score's scale (README, Known weaknesses).[/]")
     console.print()
 
     # ── FinBERT live score panel ───────────────────────────────────────────
@@ -544,6 +648,12 @@ def render_output(ticker: str, headline: str, keywords: list[str],
         fmt_pct(verdict["avg_1d"]),
         fmt_pct(verdict["avg_5d"]),
         fmt_pct(verdict["avg_10d"]),
+    )
+    metrics.add_row(
+        f"[{DIM_TEXT}]minus the stock's[/]", f"[{DIM_TEXT}]usual move[/]", f"[{DIM_TEXT}]→[/]",
+        fmt_pct(verdict.get("excess_1d")),
+        fmt_pct(verdict.get("excess_5d")),
+        fmt_pct(verdict.get("excess_10d")),
     )
 
     console.print(Panel(metrics, title=f"[bold {NEON_CYAN}]METRICS[/]", border_style=DIM_TEXT, padding=(0, 1)))
@@ -665,8 +775,11 @@ def analyze(ticker: str, headline: str, top_n: int = 20,
 
 def analyze_multi(tickers: list[str], headline: str, top_n: int = 20,
                   date_from: datetime | None = None, date_to: datetime | None = None,
-                  method: str = "auto"):
-    """Run analysis across multiple tickers and render a comparison table."""
+                  method: str = "auto", window: str | None = None):
+    """Run analysis across multiple tickers and render a comparison table.
+
+    `window` ("1w" .. "1y") is counted back from each ticker's own newest
+    headline, so a ticker whose data stops early still gets its last year."""
     headline = headline.strip()
     if len(headline) < 5:
         console.print(f"[{NEON_RED}]Headline too short. Please enter a meaningful headline.[/]")
@@ -690,8 +803,12 @@ def analyze_multi(tickers: list[str], headline: str, top_n: int = 20,
     for t in tickers:
         t = t.strip().upper()
         console.print(f"  [{NEON_CYAN}]Analyzing {t}...[/]", end="")
+        t_from, t_to = date_from, date_to
+        if window:
+            t_from, window_end = parse_time_window(window, None, None, ticker=t)
+            t_to = date_to or window_end
         matches = find_similar_headlines(t, keywords, top_n=top_n,
-                                         date_from=date_from, date_to=date_to,
+                                         date_from=t_from, date_to=t_to,
                                          headline=headline, method=method)
         if matches.empty:
             verdict = compute_verdict(matches, {})
@@ -723,7 +840,7 @@ def render_comparison(results: list[dict], live_score: float | None):
     )
     tbl.add_column("Ticker", justify="center", style=f"bold {NEON_CYAN}")
     tbl.add_column("Verdict", justify="center")
-    tbl.add_column("Conf", justify="center")
+    tbl.add_column("Strength", justify="center")
     tbl.add_column("Avg Sent", justify="center")
     tbl.add_column("Matches", justify="center")
     tbl.add_column("Avg 1D", justify="right")
@@ -744,7 +861,7 @@ def render_comparison(results: list[dict], live_score: float | None):
         tbl.add_row(
             r["ticker"],
             f"[bold {vc}]{v['verdict']}[/]",
-            f"{v['confidence']}%",
+            f"{v['confidence']}/100",
             f"[{sc}]{v['avg_sentiment']:+.4f}[/]",
             str(len(r["matches"])),
             fmt_ret(v["avg_1d"]),
@@ -764,7 +881,7 @@ def repl():
     """Interactive REPL mode."""
     console.print(Panel(
         f"[bold {NEON_CYAN}]HEADLINE SENTIMENT ANALYZER[/]\n"
-        f"[{TEXT_COLOR}]Powered by 85M+ scored headlines (2009–2026)[/]\n"
+        f"[{TEXT_COLOR}]34M indexed headlines, 9.1M tagged to a ticker (1990–2026)[/]\n"
         f"[{DIM_TEXT}]Type 'quit' to exit  |  Comma-separate tickers for comparison[/]",
         border_style=NEON_CYAN,
         padding=(1, 2),
@@ -795,13 +912,12 @@ def repl():
             window_raw = console.input(f"[{DIM_TEXT}]Window (1w/1m/3m/6m/1y or enter to skip):[/] ").strip()
         except (EOFError, KeyboardInterrupt):
             break
-        date_from, date_to = parse_time_window(window_raw or None, None, None)
-
         tickers = [t.strip().upper() for t in ticker_raw.split(",") if t.strip()]
 
         if len(tickers) > 1:
-            analyze_multi(tickers, headline, top_n=20, date_from=date_from, date_to=date_to)
+            analyze_multi(tickers, headline, top_n=20, window=window_raw or None)
         else:
+            date_from, date_to = parse_time_window(window_raw or None, None, None, ticker=tickers[0])
             analyze(tickers[0], headline, top_n=20, date_from=date_from, date_to=date_to)
 
 
@@ -823,13 +939,14 @@ def main():
     method = "lexical" if args.lexical else "auto"
 
     if args.ticker and args.headline:
-        date_from, date_to = parse_time_window(args.window, args.since, getattr(args, "until"))
-
         tickers = [t.strip().upper() for t in args.ticker.split(",") if t.strip()]
         if len(tickers) > 1:
+            date_from, date_to = parse_time_window(None, args.since, getattr(args, "until"))
             analyze_multi(tickers, args.headline, top_n=args.top_n,
-                          date_from=date_from, date_to=date_to, method=method)
+                          date_from=date_from, date_to=date_to, method=method, window=args.window)
         else:
+            date_from, date_to = parse_time_window(args.window, args.since, getattr(args, "until"),
+                                                   ticker=tickers[0])
             analyze(tickers[0], args.headline, top_n=args.top_n,
                     date_from=date_from, date_to=date_to, method=method)
     else:

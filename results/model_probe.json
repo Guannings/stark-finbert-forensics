@@ -1,0 +1,144 @@
+{
+  "model": "ProsusAI/finbert",
+  "score": "P(positive) - P(negative)",
+  "headlines": [
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple tops quarterly estimates",
+      "score": 0.662
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple exceeds quarterly estimates",
+      "score": 0.699
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple beats quarterly earnings estimates",
+      "score": 0.409
+    },
+    {
+      "group": "good news, plain verb",
+      "headline": "Apple reports record quarterly revenue",
+      "score": 0.692
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple crushes quarterly estimates",
+      "score": -0.797
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple smashes quarterly estimates",
+      "score": -0.868
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple destroys quarterly estimates",
+      "score": -0.847
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple blows past quarterly estimates",
+      "score": -0.431
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Apple shares skyrocket after earnings",
+      "score": -0.66
+    },
+    {
+      "group": "good news, strong verb",
+      "headline": "Nvidia crushes expectations as AI demand surges",
+      "score": -0.913
+    },
+    {
+      "group": "good news, read as neutral",
+      "headline": "Apple raises full-year guidance",
+      "score": -0.019
+    },
+    {
+      "group": "good news, read as neutral",
+      "headline": "Apple shares soar after earnings",
+      "score": 0.048
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple misses quarterly estimates",
+      "score": -0.746
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple falls short of quarterly estimates",
+      "score": -0.933
+    },
+    {
+      "group": "bad news",
+      "headline": "Apple cuts full-year guidance",
+      "score": -0.893
+    }
+  ],
+  "search_model": "BAAI/bge-base-en-v1.5",
+  "similarity": {
+    "query": "Apple tops forecasts",
+    "floor": 0.55,
+    "rows": [
+      {
+        "group": "same meaning",
+        "headline": "Apple beats estimates",
+        "similarity": 0.78
+      },
+      {
+        "group": "same meaning",
+        "headline": "iPhone sales help Apple beat estimates",
+        "similarity": 0.7
+      },
+      {
+        "group": "opposite meaning",
+        "headline": "Apple falls short of forecasts",
+        "similarity": 0.8
+      },
+      {
+        "group": "opposite meaning",
+        "headline": "Apple misses forecasts",
+        "similarity": 0.8
+      }
+    ]
+  },
+  "stored_scores": {
+    "change_date": "2023-04-01",
+    "this_model": "ProsusAI/finbert",
+    "other_model": "yiyanghkust/finbert-tone",
+    "sample": {
+      "tickers": [
+        "NVDA",
+        "AAPL",
+        "JPM",
+        "BA"
+      ],
+      "headlines_per_ticker_and_period": 60,
+      "max_characters": 160,
+      "tolerance": 0.02
+    },
+    "after": {
+      "headlines": 240,
+      "this_model_reproduces": 0.075,
+      "other_model_reproduces": 0.996
+    },
+    "before": {
+      "headlines": 240,
+      "this_model_reproduces": 0.929,
+      "other_model_reproduces": 0.133
+    },
+    "index_rows_from_change_date": {
+      "ticker_tagged": 2551651,
+      "market_bucket": 1104540,
+      "all": 3656191,
+      "share_of_index": 0.108
+    },
+    "share_of_ticker_tagged_scores_within_0.01_of_zero": {
+      "before": 0.077,
+      "after": 0.449
+    }
+  }
+}

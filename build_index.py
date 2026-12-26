@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build Headline Index — Deduplicates 85M headlines into a compact, sorted parquet.
+Build Headline Index — Deduplicates the 85.8M scored rows into a compact, sorted parquet.
 DuckDB queries this with predicate pushdown on the ticker-sorted row groups.
 """
 
