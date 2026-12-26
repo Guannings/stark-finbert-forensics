@@ -9,15 +9,17 @@ Three known weaknesses of the models and scores this project relies on, measured
 2. The search model (BAAI/bge-base-en-v1.5) matches topic, not direction.
    For "Apple tops forecasts" it ranks "Apple falls short of forecasts" above
    a genuine paraphrase.
-3. The stored scores come from two models. Headlines dated before April 2023
-   reproduce with ProsusAI/finbert; those dated from April 2023 on do not, and
-   reproduce instead with yiyanghkust/finbert-tone, a different model that
-   calls most news headlines neutral.
+3. The stored scores come from two models. One batch of the scored file (see
+   headline_analyzer.OTHER_MODEL_SOURCE) does not reproduce with
+   ProsusAI/finbert; it reproduces with yiyanghkust/finbert-tone, a different
+   model that calls most news headlines neutral. Every other source
+   reproduces with ProsusAI/finbert, whatever its date.
 
     python model_probe.py            # 1 and 2: score the fixed lists below
     python model_probe.py --stored   # also 3: rescore a sample of stored
                                      # headlines with both models (needs the
-                                     # headline data and the second model)
+                                     # scored file and the second model;
+                                     # about two minutes)
 
 Writes results/model_probe.json. The README's tables are that file.
 """
@@ -60,10 +62,9 @@ SIMILARITY_OTHERS = [
     ("opposite meaning", "Apple misses forecasts"),
 ]
 
-# For the stored scores: which model reproduces them, before and after the change date?
+# For the stored scores: which model reproduces them, by source and by date?
 OTHER_MODEL = "yiyanghkust/finbert-tone"
-STORED_TICKERS = ("NVDA", "AAPL", "JPM", "BA")
-STORED_PER_GROUP = 60          # headlines per ticker and period
+STORED_PER_GROUP = 300         # headlines per source and period
 STORED_MAX_CHARS = 160         # real headlines only, not article text
 TOLERANCE = 0.02
 
@@ -103,24 +104,62 @@ def _batch_scores(tokenizer, model, device, texts, positive: int, negative: int)
 
 
 def stored_score_check() -> dict:
-    """Rescore a sample of stored headlines with this project's model and with
-    the other one, on each side of the change date, and count how many stored
-    scores each reproduces to within TOLERANCE."""
+    """Which model produced the stored scores?
+
+    Takes STORED_PER_GROUP short headlines from each of four parts of the
+    scored file (the batch named in headline_analyzer.OTHER_MODEL_SOURCE and
+    every other source, each dated before and from SCORER_CHANGE_DATE),
+    rescores them with this project's model and with the other one, and counts
+    how many stored scores each reproduces to within TOLERANCE. Then counts how
+    far that batch reaches into the index, which keeps one row per headline
+    and averages the scores of its copies."""
+    import tempfile
     import duckdb
     from transformers import BertForSequenceClassification, BertTokenizer
     import headline_analyzer as ha
-    import semantic_search
 
-    change = ha.SCORER_CHANGE_DATE
-    rng = np.random.default_rng(0)
-    parts = []
-    for ticker in STORED_TICKERS:
-        rows = semantic_search._load_ticker_rows(ticker)
-        rows["date"] = pd.to_datetime(rows["date"])
-        rows = rows[rows["headline"].str.len() < STORED_MAX_CHARS]
-        for period, part in (("before", rows[rows["date"] < change]), ("after", rows[rows["date"] >= change])):
-            take = rng.choice(len(part), size=min(STORED_PER_GROUP, len(part)), replace=False)
-            parts.append(part.iloc[take].assign(period=period))
+    change, batch, scored = str(ha.SCORER_CHANGE_DATE.date()), ha.OTHER_MODEL_SOURCE, ha.PARQUET_PATH
+    con = duckdb.connect()
+    con.execute(f"SET temp_directory='{tempfile.mkdtemp(prefix='stark_probe_')}'")
+    groups, parts = [], []
+    try:
+        for source, same in ((batch, "="), ("all other sources", "IS DISTINCT FROM")):
+            for dated, side in (("before", "<"), ("from", ">=")):
+                where = (f"source_file {same} $2 AND date >= '1990-01-01' "
+                         f"AND date {side} CAST($3 AS TIMESTAMP)")
+                rows, near_zero = con.execute(
+                    f"""SELECT COUNT(*), AVG(CASE WHEN abs(sentiment_score) < 0.01 THEN 1.0 ELSE 0 END)
+                        FROM read_parquet($1) WHERE {where}""", [scored, batch, change]).fetchone()
+                # md5 gives a fixed, arbitrary order: the same sample on every run
+                part = con.execute(
+                    f"""SELECT ticker, headline, sentiment_score FROM read_parquet($1)
+                        WHERE {where} AND length(headline) < {STORED_MAX_CHARS}
+                        ORDER BY md5(ticker || headline), sentiment_score LIMIT {4 * STORED_PER_GROUP}""",
+                    [scored, batch, change]).fetchdf()
+                part = part.drop_duplicates(["ticker", "headline"]).head(STORED_PER_GROUP)
+                groups.append({"source": source, "dated": dated, "rows": int(rows),
+                               "share_within_0.01_of_zero": round(float(near_zero), 3)})
+                parts.append(part.assign(group=len(groups) - 1))
+        reach = con.execute(
+            """
+            WITH g AS (
+                SELECT MIN(date) AS date, COUNT(*) AS copies,
+                       SUM(CASE WHEN source_file = $2 THEN 1 ELSE 0 END) AS other_copies,
+                       AVG(sentiment_score) AS score,
+                       AVG(CASE WHEN source_file IS DISTINCT FROM $2 THEN sentiment_score END) AS score_this_model
+                FROM read_parquet($1) GROUP BY ticker, hash(headline))
+            SELECT date >= CAST($3 AS TIMESTAMP) AS late,
+                   COUNT(*) AS n,
+                   SUM(CASE WHEN other_copies = copies THEN 1 ELSE 0 END) AS only_other,
+                   SUM(CASE WHEN other_copies > 0 AND other_copies < copies THEN 1 ELSE 0 END) AS averaged,
+                   AVG(CASE WHEN other_copies > 0 AND other_copies < copies THEN abs(score - score_this_model) END),
+                   AVG(CASE WHEN other_copies > 0 AND other_copies < copies
+                            THEN CASE WHEN sign(score) <> sign(score_this_model) THEN 1.0 ELSE 0.0 END END)
+            FROM g WHERE date >= '1990-01-01' GROUP BY 1
+            """, [scored, batch, change]).fetchall()
+    finally:
+        con.close()
+
     sample = pd.concat(parts, ignore_index=True)
     texts = sample["headline"].astype(str).tolist()
 
@@ -134,34 +173,30 @@ def stored_score_check() -> dict:
     negative = next(i for i, name in labels.items() if name.startswith("neg"))
     sample["other_model"] = _batch_scores(other_tokenizer, other, "cpu", texts, positive, negative)
 
-    out = {"change_date": str(change.date()), "this_model": "ProsusAI/finbert", "other_model": OTHER_MODEL,
-           "sample": {"tickers": list(STORED_TICKERS), "headlines_per_ticker_and_period": STORED_PER_GROUP,
-                      "max_characters": STORED_MAX_CHARS, "tolerance": TOLERANCE}}
-    for period, part in sample.groupby("period"):
-        out[period] = {"headlines": int(len(part))}
+    for i, group in enumerate(groups):
+        part = sample[sample["group"] == i]
+        group["headlines"] = int(len(part))
         for name in ("this_model", "other_model"):
             close = (part[name] - part["sentiment_score"]).abs() < TOLERANCE
-            out[period][name + "_reproduces"] = round(float(close.mean()), 3)
+            group[name + "_reproduces"] = round(float(close.mean()), 3)
 
-    # how much of the index is on each side, and what the scores look like there
-    con = duckdb.connect()
-    try:
-        counts = con.execute(
-            """
-            SELECT ticker = 'MARKET' AS market, date >= CAST($2 AS TIMESTAMP) AS late, COUNT(*),
-                   AVG(CASE WHEN abs(sentiment_score) < 0.01 THEN 1.0 ELSE 0 END)
-            FROM read_parquet($1) WHERE date >= '1990-01-01' GROUP BY 1, 2
-            """, [ha.INDEX_PATH, str(change.date())]).fetchall()
-    finally:
-        con.close()
-    rows = {(bool(m), bool(l)): (int(n), float(z)) for m, l, n, z in counts}
-    total = sum(n for n, _ in rows.values())
-    late = rows[(False, True)][0] + rows[(True, True)][0]
-    out["index_rows_from_change_date"] = {"ticker_tagged": rows[(False, True)][0], "market_bucket": rows[(True, True)][0],
-                                          "all": late, "share_of_index": round(late / total, 3)}
-    out["share_of_ticker_tagged_scores_within_0.01_of_zero"] = {
-        "before": round(rows[(False, False)][1], 3), "after": round(rows[(False, True)][1], 3)}
-    return out
+    by_date = {}
+    for late, n, only_other, averaged, shift, flips in reach:
+        by_date["from" if late else "before"] = {
+            "rows": int(n), "other_model_only": int(only_other), "averaged_with_this_model": int(averaged),
+            "share_with_other_model_score": round((only_other + averaged) / n, 3),
+            "mean_shift_where_averaged": round(float(shift), 3),
+            "share_changing_sign_where_averaged": round(float(flips), 3)}
+    total = sum(v["rows"] for v in by_date.values())
+    touched = sum(v["other_model_only"] + v["averaged_with_this_model"] for v in by_date.values())
+    return {"this_model": "ProsusAI/finbert", "other_model": OTHER_MODEL, "other_model_source_file": batch,
+            "change_date": change,
+            "sample": {"headlines_per_group": STORED_PER_GROUP, "max_characters": STORED_MAX_CHARS,
+                       "tolerance": TOLERANCE, "tickers": int(sample["ticker"].nunique())},
+            "groups": groups,
+            "other_model_rows": sum(g["rows"] for g in groups if g["source"] == batch),
+            "index": {"rows": total, "with_other_model_score": touched,
+                      "share_with_other_model_score": round(touched / total, 3), "by_date": by_date}}
 
 
 def main():
@@ -191,13 +226,18 @@ def main():
     if args.stored:
         result["stored_scores"] = stored_score_check()
         st = result["stored_scores"]
-        for period, label in (("before", "dated before"), ("after", "dated from")):
-            r = st[period]
-            print(f"  stored scores {label} {st['change_date']} ({r['headlines']} sampled): "
-                  f"{r['this_model_reproduces'] * 100:.1f}% reproduce with {st['this_model']}, "
-                  f"{r['other_model_reproduces'] * 100:.1f}% with {st['other_model']}")
-        rows = st["index_rows_from_change_date"]
-        print(f"  index rows dated from the change date: {rows['all']:,} ({rows['share_of_index'] * 100:.1f}% of the index)")
+        print(f"\n  stored scores, {st['sample']['headlines_per_group']} short headlines per group:")
+        for g in st["groups"]:
+            print(f"  {g['source']:26} dated {g['dated']:6} {st['change_date']} ({g['rows']:>10,} rows): "
+                  f"{g['this_model_reproduces'] * 100:5.1f}% reproduce with {st['this_model']}, "
+                  f"{g['other_model_reproduces'] * 100:5.1f}% with {st['other_model']}")
+        ix = st["index"]
+        print(f"  index rows with a score from the other model: {ix['with_other_model_score']:,} "
+              f"({ix['share_with_other_model_score'] * 100:.1f}%)")
+        for dated, r in ix["by_date"].items():
+            print(f"    dated {dated:6} {st['change_date']}: {r['share_with_other_model_score'] * 100:.1f}% of "
+                  f"{r['rows']:,} rows ({r['other_model_only']:,} that model only, "
+                  f"{r['averaged_with_this_model']:,} averaged with this one)")
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w") as fh:

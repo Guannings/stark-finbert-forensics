@@ -38,6 +38,21 @@
   ],
   "scorer_change_date": "2023-04-01",
   "published_last_session": "2026-07-30",
+  "other_model_batch": {
+    "source_file": "sentiment_scores_2026.csv",
+    "reach_in_these_tickers": {
+      "before_change_date": {
+        "index_rows": 539979,
+        "with_other_model_score": 23050,
+        "of_which_averaged_with_this_model": 22229
+      },
+      "from_change_date": {
+        "index_rows": 243640,
+        "with_other_model_score": 181948,
+        "of_which_averaged_with_this_model": 0
+      }
+    }
+  },
   "coverage": {
     "AAPL": {
       "headlines": 95669,
@@ -425,6 +440,78 @@
         "sentiment": 0.5233674782638558,
         "news_and_trend": 0.5616190154287591,
         "sentiment_and_trend": 0.33651240496707807
+      }
+    },
+    "next_open_one_model": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.251982504873231,
+        "news": 0.44204664811483646,
+        "sentiment": 0.04472017970132545,
+        "news_and_trend": 0.24124208023778615,
+        "sentiment_and_trend": -0.00714624380743301
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.46537786849354723,
+        "trend": 0.3821582436223784,
+        "news": 0.45984701702688396,
+        "sentiment": 0.37769025193092143,
+        "news_and_trend": 0.37811205094006584,
+        "sentiment_and_trend": 0.32715394754021715
+      },
+      "sentiment_beats_news": 1,
+      "sentiment_and_trend_beats_news_and_trend": 3,
+      "beats_buy_and_hold": {
+        "trend": 5,
+        "news": 11,
+        "sentiment": 1,
+        "news_and_trend": 6,
+        "sentiment_and_trend": 2
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5830268604903018,
+        "news": 0.9631400712299445,
+        "sentiment": 0.523606868118541,
+        "news_and_trend": 0.5616190154287591,
+        "sentiment_and_trend": 0.3366685263988445
+      }
+    },
+    "next_open_one_model_all_dates": {
+      "tickers": 25,
+      "mean_sharpe_net": {
+        "buy_and_hold": 0.4733732500140221,
+        "trend": 0.25115901270741825,
+        "news": 0.4554325676366204,
+        "sentiment": 0.05405836201029697,
+        "news_and_trend": 0.23993262998140316,
+        "sentiment_and_trend": -0.010275801306695172
+      },
+      "mean_sharpe_gross": {
+        "buy_and_hold": 0.4733732500140221,
+        "trend": 0.3814297895844581,
+        "news": 0.47283783917790634,
+        "sentiment": 0.3872403495965656,
+        "news_and_trend": 0.37659063699562695,
+        "sentiment_and_trend": 0.3231265039671883
+      },
+      "sentiment_beats_news": 0,
+      "sentiment_and_trend_beats_news_and_trend": 2,
+      "beats_buy_and_hold": {
+        "trend": 4,
+        "news": 11,
+        "sentiment": 0,
+        "news_and_trend": 5,
+        "sentiment_and_trend": 2
+      },
+      "mean_time_in_market": {
+        "buy_and_hold": 1.0,
+        "trend": 0.5834574904973922,
+        "news": 0.9648628520200727,
+        "sentiment": 0.5281841410686934,
+        "news_and_trend": 0.5630877630690345,
+        "sentiment_and_trend": 0.3395286656359878
       }
     }
   },

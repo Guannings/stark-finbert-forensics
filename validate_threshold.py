@@ -11,7 +11,7 @@ headlines puts the rule in cash (one headline keeps the gate usable for seven
 further sessions): without them, "sentiment adds nothing" and "missing news
 costs return" cannot be told apart.
 
-Five set-ups are run (see backtester.TIMINGS):
+Seven set-ups are run (see backtester.TIMINGS):
 
   as_published         fills at the decision day's close, and the comparison
                        runs past the end of the headline data. The first
@@ -23,10 +23,18 @@ Five set-ups are run (see backtester.TIMINGS):
   pre_open_all_dates   sensitivity: a headline counts for the first open after
                        its timestamp, read as UTC.
   next_open            the result to quote: next-open fills, and only
-                       headlines dated before April 2023. Later headlines
-                       were scored by a different model (see
-                       headline_analyzer.SCORER_CHANGE_DATE), so before that
-                       date every score comes from the one this project uses.
+                       headlines dated before April 2023. One batch of the
+                       scored file was scored by a different model (see
+                       headline_analyzer.OTHER_MODEL_SOURCE); its own
+                       headlines start in April 2023, so most later scores
+                       are that model's.
+  next_open_one_model  the same, with that batch left out altogether. It also
+                       holds copies of some earlier headlines, and the index
+                       averages the copies of a headline, so this goes back to
+                       the scored file and uses the remaining copies only:
+                       every score comes from the model this project uses.
+  next_open_one_model_all_dates
+                       that data without the date limit.
 
 Two checks on the threshold: it is picked on half the tickers and scored on
 the other half (same dates, different names), and it is picked on the earlier
@@ -60,7 +68,7 @@ import pandas as pd
 warnings.filterwarnings("ignore")
 
 import backtester as bt
-from headline_analyzer import SCORER_CHANGE_DATE
+from headline_analyzer import OTHER_MODEL_SOURCE, SCORER_CHANGE_DATE
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PRICE_CACHE = os.path.join(SCRIPT_DIR, "stock_data_cache")    # git-ignored
@@ -89,6 +97,9 @@ SETUPS = {
     "next_open_all_dates": {"timing": "next_open", "trim": True},
     "pre_open_all_dates":  {"timing": "pre_open", "trim": True},
     "next_open":           {"timing": "next_open", "trim": True, "headlines_before": SCORER_CHANGE_DATE},
+    "next_open_one_model": {"timing": "next_open", "trim": True, "headlines_before": SCORER_CHANGE_DATE,
+                            "one_model": True},
+    "next_open_one_model_all_dates": {"timing": "next_open", "trim": True, "one_model": True},
 }
 HEADLINE_SETUP = "next_open"
 
@@ -114,9 +125,53 @@ def load_prices(ticker: str, first_headline: pd.Timestamp, refresh: bool = False
     return prices
 
 
-def build_frames(tickers, refresh: bool = False) -> tuple[dict, dict]:
+def single_model_headlines(tickers) -> tuple[dict, dict]:
+    """Go back to the scored file, where every row still says which source it
+    came from, and leave out the batch that was scored with the other model.
+
+    Returns {ticker: date and score of each headline}, de-duplicated the way
+    build_index.py does it (one row per headline, earliest date, mean score)
+    but over the remaining copies only. Also returns, for these tickers, how
+    many of the index's rows carry a score from that batch on each side of
+    SCORER_CHANGE_DATE. Both are empty when only the index is present.
+    """
+    if not os.path.exists(bt.PARQUET_PATH):
+        return {}, {}
+    con = duckdb.connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT ticker,
+                   MIN(date) AS index_date,
+                   COUNT(*) AS copies,
+                   SUM(CASE WHEN source_file = $3 THEN 1 ELSE 0 END) AS other_copies,
+                   MIN(CASE WHEN source_file IS DISTINCT FROM $3 THEN date END) AS date,
+                   AVG(CASE WHEN source_file IS DISTINCT FROM $3 THEN sentiment_score END) AS sentiment_score
+            FROM read_parquet($1)
+            WHERE ticker IN (SELECT UNNEST($2))
+            GROUP BY ticker, headline
+            """, [bt.PARQUET_PATH, [t.upper() for t in tickers], OTHER_MODEL_SOURCE]).fetchdf()
+    finally:
+        con.close()
+    earliest = pd.Timestamp(bt.EARLIEST_VALID_DATE)
+    in_index = rows[rows["index_date"] >= earliest]
+    late = in_index["index_date"] >= SCORER_CHANGE_DATE
+    touched = in_index["other_copies"] > 0
+    averaged = touched & (in_index["other_copies"] < in_index["copies"])
+    reach = {name: {"index_rows": int(part.sum()),
+                    "with_other_model_score": int((part & touched).sum()),
+                    "of_which_averaged_with_this_model": int((part & averaged).sum())}
+             for name, part in (("before_change_date", ~late), ("from_change_date", late))}
+    kept = rows[(rows["copies"] > rows["other_copies"]) & (rows["date"] >= earliest)]
+    headlines = {t: part[["date", "sentiment_score"]].sort_values("date").reset_index(drop=True)
+                 for t, part in kept.groupby("ticker")}
+    return headlines, reach
+
+
+def build_frames(tickers, refresh: bool = False, one_model: dict | None = None) -> tuple[dict, dict]:
     """One frame per ticker and set-up (the slow, I/O part), plus what the
-    data covers for each ticker."""
+    data covers for each ticker. `one_model` is the first result of
+    single_model_headlines(); without it the set-ups that need it stay empty."""
     frames = {name: {} for name in SETUPS}
     coverage = {}
     for t in tickers:
@@ -137,8 +192,13 @@ def build_frames(tickers, refresh: bool = False) -> tuple[dict, dict]:
                            "headlines_before_first_price": int((stamps < prices.index[0]).sum()),
                            "headlines_from_scorer_change": int((stamps >= SCORER_CHANGE_DATE).sum())}
             for name, cfg in SETUPS.items():
+                source = (one_model or {}).get(t) if cfg.get("one_model") else headlines
+                if source is None or source.empty:
+                    continue
                 p = prices.loc[:cfg["price_end"]] if "price_end" in cfg else prices
-                h = headlines[stamps < cfg["headlines_before"]] if "headlines_before" in cfg else headlines
+                h = source
+                if "headlines_before" in cfg:
+                    h = source[pd.to_datetime(source["date"]) < cfg["headlines_before"]]
                 f = bt.build_frame(t, timing=cfg["timing"], trim=cfg["trim"], prices=p, headlines=h)
                 if f is not None and f["daily_score"].notna().sum() > 250:
                     frames[name][t] = f
@@ -348,7 +408,10 @@ def main():
 
     universe = sorted(UNIVERSE)
     print("Building frames (prices + headline scores)...")
-    frames, coverage = build_frames(universe, refresh=args.refresh)
+    one_model, reach = single_model_headlines(universe)
+    if not one_model:
+        print("  the scored file is not here: the set-ups that leave out the other model's batch are skipped")
+    frames, coverage = build_frames(universe, refresh=args.refresh, one_model=one_model)
 
     rows = []
     for setup, by_ticker in frames.items():
@@ -359,9 +422,12 @@ def main():
     summary = {"universe": universe, "thresholds": THRESHOLDS,
                "scorer_change_date": str(SCORER_CHANGE_DATE.date()),
                "published_last_session": PUBLISHED_LAST_SESSION,
+               "other_model_batch": {"source_file": OTHER_MODEL_SOURCE, "reach_in_these_tickers": reach},
                "coverage": coverage, "ticker_tag_example": ticker_tag_example(), "setups": {}}
     for setup in SETUPS:
         part = table[table["setup"] == setup]
+        if part.empty:
+            continue
         net = part.pivot(index="ticker", columns="variant", values="sharpe_net")
         gross = part.pivot(index="ticker", columns="variant", values="sharpe_gross")
         summary["setups"][setup] = {
@@ -379,10 +445,16 @@ def main():
         }
 
     print("\n── MEAN SHARPE BY SET-UP (net of costs) ──")
-    print(f"  {'':22}" + "".join(f"{v:>22}" for v in VARIANTS))
-    for setup in SETUPS:
-        m = summary["setups"][setup]["mean_sharpe_net"]
-        print(f"  {setup:22}" + "".join(f"{m[v]:>+22.3f}" for v in VARIANTS))
+    print(f"  {'':30}" + "".join(f"{v:>21}" for v in VARIANTS))
+    for setup, s in summary["setups"].items():
+        m = s["mean_sharpe_net"]
+        print(f"  {setup:30}" + "".join(f"{m[v]:>+21.3f}" for v in VARIANTS))
+    if reach:
+        for name, label in (("before_change_date", "before"), ("from_change_date", "from")):
+            r = reach[name]
+            print(f"  index rows of these tickers dated {label} {SCORER_CHANGE_DATE.date()}: {r['index_rows']:,}, "
+                  f"{r['with_other_model_score']:,} of them with a score from the other model's batch "
+                  f"({r['of_which_averaged_with_this_model']:,} averaged with this model's)")
 
     # Threshold picked on half the tickers, scored on the other half
     head = frames[HEADLINE_SETUP]

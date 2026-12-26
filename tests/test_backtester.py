@@ -399,3 +399,81 @@ def test_overlay_forward_returns_run_from_the_open_after_the_entry_day(monkeypat
 def test_unknown_timing_is_refused():
     with pytest.raises(ValueError):
         bt.build_frame("TEST", timing="yesterday", prices=make_prices(), headlines=make_headlines(make_prices()))
+
+
+# ------------------------------------------- leaving out the other model's batch
+
+def scored_file(tmp_path):
+    """A tiny stand-in for the scored file: every row says which source it came from."""
+    batch = vt.OTHER_MODEL_SOURCE
+    rows = pd.DataFrame([
+        # one headline, three copies: two from the corpus and one from the batch,
+        # which has the earliest stamp and the other model's score
+        ("AAA", "Alpha beats estimates", "2015-03-02 00:00:00", "corpus.parquet", 0.60),
+        ("AAA", "Alpha beats estimates", "2015-03-03 00:00:00", "corpus.parquet", 0.80),
+        ("AAA", "Alpha beats estimates", "2015-03-01 12:00:00", batch, 0.00),
+        # found only in the batch, one on each side of the change date
+        ("AAA", "Alpha names new chief", "2016-01-05 00:00:00", batch, 0.01),
+        ("AAA", "Alpha opens plant", "2024-02-01 00:00:00", batch, 1.00),
+        # found only in the corpus, after the change date
+        ("AAA", "Alpha cuts guidance", "2023-06-01 00:00:00", "corpus.parquet", -0.90),
+        ("BBB", "Beta misses estimates", "2012-05-01 00:00:00", "corpus.parquet", -0.70),
+        # a parse-failure date, which the loaders drop
+        ("BBB", "Beta undated", "1969-12-31 00:00:00", "corpus.parquet", 0.30),
+        # a ticker nobody asks for
+        ("CCC", "Gamma wins contract", "2012-05-01 00:00:00", "corpus.parquet", 0.50),
+    ], columns=["ticker", "headline", "date", "source_file", "sentiment_score"])
+    rows["date"] = pd.to_datetime(rows["date"])
+    path = tmp_path / "scored.parquet"
+    rows.to_parquet(path)
+    return str(path)
+
+
+def test_single_model_headlines_leave_out_the_other_models_batch(tmp_path, monkeypatch):
+    monkeypatch.setattr(bt, "PARQUET_PATH", scored_file(tmp_path))
+    headlines, reach = vt.single_model_headlines(["aaa", "BBB"])
+    assert set(headlines) == {"AAA", "BBB"}
+    a = headlines["AAA"]
+    # the batch's copy is gone before the copies are averaged and dated; a headline found only there is gone
+    assert list(pd.to_datetime(a["date"])) == [pd.Timestamp("2015-03-02"), pd.Timestamp("2023-06-01")]
+    assert list(a["sentiment_score"]) == pytest.approx([0.70, -0.90])
+    b = headlines["BBB"]
+    assert list(pd.to_datetime(b["date"])) == [pd.Timestamp("2012-05-01")]
+    # what the index holds for these two tickers, and how much of it that batch touches
+    assert reach == {
+        "before_change_date": {"index_rows": 3, "with_other_model_score": 2, "of_which_averaged_with_this_model": 1},
+        "from_change_date": {"index_rows": 2, "with_other_model_score": 1, "of_which_averaged_with_this_model": 0},
+    }
+
+
+def test_single_model_headlines_need_the_scored_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(bt, "PARQUET_PATH", str(tmp_path / "not_here.parquet"))
+    assert vt.single_model_headlines(["AAA"]) == ({}, {})
+
+
+def test_set_ups_that_leave_the_batch_out_use_only_the_single_model_headlines(monkeypatch):
+    prices = make_prices(n=700, start="2021-01-04")
+    stored = make_headlines(prices)
+    monkeypatch.setattr(bt, "load_headline_scores", lambda ticker: stored)
+    monkeypatch.setattr(vt, "load_prices", lambda ticker, first, refresh=False: prices)
+    needs = [name for name, cfg in vt.SETUPS.items() if cfg.get("one_model")]
+    assert needs and vt.HEADLINE_SETUP not in needs
+
+    frames, _ = vt.build_frames(["TEST"])
+    assert all(not frames[name] for name in needs)                 # nothing to build them from
+    assert frames[vt.HEADLINE_SETUP]
+
+    # hand over single-model headlines that differ from the stored ones: opposite sign
+    flipped = stored.assign(sentiment_score=-stored["sentiment_score"])
+    frames, _ = vt.build_frames(["TEST"], one_model={"TEST": flipped})
+    for name in needs:
+        frame, cfg = frames[name]["TEST"], vt.SETUPS[name]
+        twin = bt.build_frame("TEST", timing=cfg["timing"], trim=cfg["trim"], prices=prices,
+                              headlines=flipped[pd.to_datetime(flipped["date"]) < cfg["headlines_before"]]
+                              if "headlines_before" in cfg else flipped)
+        pd.testing.assert_series_equal(frame["daily_score"], twin["daily_score"])
+        if "headlines_before" in cfg:
+            assert frame.index[-1] < cfg["headlines_before"]
+    # and the set-ups that read the index are untouched by them
+    again, _ = vt.build_frames(["TEST"])
+    pd.testing.assert_frame_equal(frames[vt.HEADLINE_SETUP]["TEST"], again[vt.HEADLINE_SETUP]["TEST"])

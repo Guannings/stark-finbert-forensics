@@ -106,39 +106,77 @@
     ]
   },
   "stored_scores": {
-    "change_date": "2023-04-01",
     "this_model": "ProsusAI/finbert",
     "other_model": "yiyanghkust/finbert-tone",
+    "other_model_source_file": "sentiment_scores_2026.csv",
+    "change_date": "2023-04-01",
     "sample": {
-      "tickers": [
-        "NVDA",
-        "AAPL",
-        "JPM",
-        "BA"
-      ],
-      "headlines_per_ticker_and_period": 60,
+      "headlines_per_group": 300,
       "max_characters": 160,
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "tickers": 452
     },
-    "after": {
-      "headlines": 240,
-      "this_model_reproduces": 0.075,
-      "other_model_reproduces": 0.996
-    },
-    "before": {
-      "headlines": 240,
-      "this_model_reproduces": 0.929,
-      "other_model_reproduces": 0.133
-    },
-    "index_rows_from_change_date": {
-      "ticker_tagged": 2551651,
-      "market_bucket": 1104540,
-      "all": 3656191,
-      "share_of_index": 0.108
-    },
-    "share_of_ticker_tagged_scores_within_0.01_of_zero": {
-      "before": 0.077,
-      "after": 0.449
+    "groups": [
+      {
+        "source": "sentiment_scores_2026.csv",
+        "dated": "before",
+        "rows": 1333303,
+        "share_within_0.01_of_zero": 0.883,
+        "headlines": 300,
+        "this_model_reproduces": 0.133,
+        "other_model_reproduces": 1.0
+      },
+      {
+        "source": "sentiment_scores_2026.csv",
+        "dated": "from",
+        "rows": 2522782,
+        "share_within_0.01_of_zero": 0.675,
+        "headlines": 300,
+        "this_model_reproduces": 0.083,
+        "other_model_reproduces": 1.0
+      },
+      {
+        "source": "all other sources",
+        "dated": "before",
+        "rows": 76872619,
+        "share_within_0.01_of_zero": 0.079,
+        "headlines": 300,
+        "this_model_reproduces": 1.0,
+        "other_model_reproduces": 0.163
+      },
+      {
+        "source": "all other sources",
+        "dated": "from",
+        "rows": 5023889,
+        "share_within_0.01_of_zero": 0.033,
+        "headlines": 300,
+        "this_model_reproduces": 1.0,
+        "other_model_reproduces": 0.107
+      }
+    ],
+    "other_model_rows": 3856085,
+    "index": {
+      "rows": 33969219,
+      "with_other_model_score": 3856082,
+      "share_with_other_model_score": 0.114,
+      "by_date": {
+        "before": {
+          "rows": 30313028,
+          "other_model_only": 80627,
+          "averaged_with_this_model": 1253343,
+          "share_with_other_model_score": 0.044,
+          "mean_shift_where_averaged": 0.067,
+          "share_changing_sign_where_averaged": 0.003
+        },
+        "from": {
+          "rows": 3656191,
+          "other_model_only": 2521118,
+          "averaged_with_this_model": 994,
+          "share_with_other_model_score": 0.69,
+          "mean_shift_where_averaged": 0.252,
+          "share_changing_sign_where_averaged": 0.032
+        }
+      }
     }
   }
 }

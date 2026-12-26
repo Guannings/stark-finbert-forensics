@@ -30,7 +30,7 @@ A re-check of this repository found the following, all now fixed or stated. The 
 | Unified flow, stage 2: "long whenever sentiment reaches this headline's level" | With a clearly positive headline (+0.66) that rule was in the market on 2.5% of days; with a clearly negative one (−0.80) it was the trend filter in all but name (55% of days in the market, against 58% for the trend filter alone). | Stage 2 backtests the standing rule (3-day sentiment above 0, plus trend). The headline's score is marked on the chart. |
 | "Next-day fills", "never trades on information it wouldn't have had yet" | Trades were filled at the close of the headline's own date, so headlines released after that close (earnings, typically) were used before they existed. | A headline counts for the first open after its date, and trades fill at that open. |
 | Validation table | The strategy and buy-and-hold were compared over different periods: prices ran to the day of the run, but for 18 of the 25 stocks the headlines stop in April 2024, so the rule sat in cash for more than two years while buy-and-hold kept running. Nothing told "sentiment adds nothing" apart from "no news means no position". | Every variant is compared over the sessions the headlines cover; placebo gates and a slid-in-time test added. |
-| "FinBERT-scored" headlines | Headlines dated from April 2023 on (10.8% of the index) were scored with a different model, `yiyanghkust/finbert-tone`, whose scores are not on the same scale. | Stated in [Known weaknesses](#known-weaknesses); the validation's main table uses only the dates scored by `ProsusAI/finbert`; the analyzer warns when matches come from the later period. |
+| "FinBERT-scored" headlines | One batch of the scored file was scored with a different model, `yiyanghkust/finbert-tone`, whose scores are not on the same scale. It reaches 11.4% of the index: 69.0% of the rows dated from April 2023 on and 4.4% of the earlier ones. | Stated in [Known weaknesses](#known-weaknesses); the validation's main table stops at March 2023 and is repeated with that batch left out; the analyzer warns when matches come from the later period. |
 | Analyzer: returns "in the 1, 5, and 10 trading days that followed" | Measured from the close of the headline's own date, as raw returns: a stock that rises most weeks looked bullish after almost any headline. | Measured from the first open after the headline's date, and against the stock's usual move over the same horizon. |
 | "Confidence" | Counted 20 matches as 20 observations, though several are often the same story on one day and recency weighting leaves only a few. It read like a probability. | Renamed strength; discounted by the effective number of distinct event dates. |
 | "85 million+ headlines … 2009 to 2026" | 85.8 million scored rows, 34.0 million after removing duplicates, of which 9.1 million are tagged to a ticker. Dates run from 1990. | Stated in [Data sources and terms](#data-sources-and-terms). |
@@ -70,7 +70,7 @@ This deduplicates the raw headlines, sorts them by ticker for fast row-group pru
 
 ### Data sources and terms
 
-The scored headline file (`STARK_SCORED_FIXED.parquet`) is not distributed with this repository. It holds 85.8 million rows, one per headline and ticker, and 34.0 million after `build_index.py` removes duplicates. Of those 34.0 million, 9.1 million are tagged to one of about 38,000 tickers; the other 24.9 million carry no ticker and sit in a general `MARKET` bucket. Dates run from 1990 to 10 February 2026, with 86% of the rows from 2009 on. The "headline" field is not always a headline: about 40% of the ticker-tagged rows are longer than 200 characters, a title followed by article text. Timestamps are kept as the sources give them and are treated as UTC. Scores for headlines dated before April 2023 come from `ProsusAI/finbert`; those dated from April 2023 on come from a different model, `yiyanghkust/finbert-tone` (see [Known weaknesses](#known-weaknesses)). It was built from:
+The scored headline file (`STARK_SCORED_FIXED.parquet`) is not distributed with this repository. It holds 85.8 million rows, one per headline and ticker, and 34.0 million after `build_index.py` removes duplicates. Of those 34.0 million, 9.1 million are tagged to one of about 38,000 tickers; the other 24.9 million carry no ticker and sit in a general `MARKET` bucket. Dates run from 1990 to 10 February 2026, with 86% of the rows from 2009 on. The "headline" field is not always a headline: about 40% of the ticker-tagged rows are longer than 200 characters, a title followed by article text. Timestamps are kept as the sources give them and are treated as UTC. Scores come from `ProsusAI/finbert`, except for one batch of 3.9 million rows scored with a different model, `yiyanghkust/finbert-tone` (see [Known weaknesses](#known-weaknesses)). It was built from:
 
 | Source | Scored rows | Terms |
 |:---|:---:|:---|
@@ -284,18 +284,25 @@ These are short, clean headlines typed for the test. How often the same thing ha
 
 A miss ranks above a paraphrase of the beat. Each match is shown with its own sentiment score so this can be seen, but the verdict averages over whatever the search returns.
 
-**Two models scored the stored headlines.** Rescoring a sample of stored headlines shows a break in April 2023:
+**Two models scored the stored headlines.** One batch of the scored file, `sentiment_scores_2026.csv` (3,856,085 rows), holds the headlines added for April 2023 to February 2026 and copies of 1.3 million of the Kaggle headlines from 2009 to 2020. Rescoring a sample of stored headlines shows that this batch was scored with a different model from everything else:
 
-| Stored scores dated | Reproduced by `ProsusAI/finbert` | Reproduced by `yiyanghkust/finbert-tone` |
-|---|---|---|
-| before April 2023 | 92.9% | 13.3% |
-| from April 2023 | 7.5% | 99.6% |
+| Part of the scored file | Rows | Reproduced by `ProsusAI/finbert` | Reproduced by `yiyanghkust/finbert-tone` |
+|---|---|---|---|
+| `sentiment_scores_2026.csv`, dated before April 2023 | 1,333,303 | 13.3% | 100.0% |
+| `sentiment_scores_2026.csv`, dated from April 2023 | 2,522,782 | 8.3% | 100.0% |
+| All other sources, dated before April 2023 | 76,872,619 | 100.0% | 16.3% |
+| All other sources, dated from April 2023 | 5,023,889 | 100.0% | 10.7% |
 
-(240 short headlines sampled on each side, from 4 tickers; a score counts as reproduced if it is within 0.02.) `ProsusAI/finbert` is the model this project scores live headlines with. The rows dated from April 2023 on, 3,656,191 of them or 10.8% of the index, were scored with `yiyanghkust/finbert-tone`, which calls most news headlines neutral: 44.9% of those ticker-tagged scores are within 0.01 of zero, against 7.7% before. The two sets of scores are not on the same scale, with three consequences:
+(300 short headlines sampled from each part; a score counts as reproduced if it is within 0.02.) `ProsusAI/finbert` is the model this project scores live headlines with. `yiyanghkust/finbert-tone` calls most news headlines neutral: 88.3% and 67.5% of the batch's scores are within 0.01 of zero in the two periods, against 7.9% and 3.3% for the other sources. The index keeps one row per headline and averages the scores of its copies, so the batch reaches 3,856,082 of its rows (11.4%):
 
-- The live score of a typed headline cannot be compared with the stored scores of matches dated from April 2023 on. The analyzer prints a warning when a result contains any.
-- The verdict's recency weighting leans on exactly those matches.
-- A backtest that runs past March 2023 mixes two scales. The validation's main table stops there for that reason.
+- 69.0% of the rows dated from April 2023 on carry that model's score.
+- 4.4% of the earlier rows do, most of them (1,253,343 of 1,333,970) as an average with `ProsusAI/finbert` scores of the same headline. The averaging moves the stored score by 0.07 on average and changes its sign in 0.3% of cases.
+
+The two sets of scores are not on the same scale, with three consequences:
+
+- The live score of a typed headline cannot be compared with the stored scores of most matches dated from April 2023 on. The analyzer prints a warning when a result contains any match from that period.
+- The verdict's recency weighting leans on those matches.
+- A backtest that runs past March 2023 mixes two scales. The validation's main table stops there for that reason, and is repeated with the batch left out altogether.
 
 ### Verdict Generation
 
@@ -314,13 +321,13 @@ The backtester implements a sentiment-momentum strategy: go long when the 3-day 
 
 **Timing.** The decision for a session is made after its close, using every headline dated before the next session (so weekend headlines count for Monday), and is filled at the next session's **open**. On the day a position is opened it earns open-to-close; on the day it is closed it earns the previous close to the open. A headline is counted by the calendar date of its timestamp, and only for the first open after that date. The timestamps come from several sources and are treated as UTC; under this rule a wrong timezone can only delay a headline, never use it early. `timing="pre_open"` uses a headline for the first open after its timestamp instead (the earliest it could be used if the stamps are UTC), and `timing="same_close"` reproduces the first published version, which filled at the close of the headline's own date and so used headlines released after that close.
 
-Position sizing is volatility-targeted (40% annualized target, capped at fully invested), and 15 bps of transaction cost is charged on every position change. Each ticker is evaluated from the first session that has a headline to the last one. Scores dated from April 2023 on come from a different model (see [Known weaknesses](#known-weaknesses)), so a single-ticker backtest that runs past March 2023 mixes two scales. The equity curve compounds daily strategy returns from an initial $1,000,000 and is compared against buy-and-hold over the same period. Trade markers on the chart are color-coded by the sentiment score at the time of entry/exit using a red-yellow-green colormap.
+Position sizing is volatility-targeted (40% annualized target, capped at fully invested), and 15 bps of transaction cost is charged on every position change. Each ticker is evaluated from the first session that has a headline to the last one. Most stored scores dated from April 2023 on come from a different model (see [Known weaknesses](#known-weaknesses)), so a single-ticker backtest that runs past March 2023 mixes two scales. The equity curve compounds daily strategy returns from an initial $1,000,000 and is compared against buy-and-hold over the same period. Trade markers on the chart are color-coded by the sentiment score at the time of entry/exit using a red-yellow-green colormap.
 
 ### Does the sentiment signal actually work? (Validation)
 
 `validate_threshold.py` tests the rule over 25 large-cap names, and the answer is worth stating plainly: **as a long/cash market-timing signal, daily headline sentiment adds no risk-adjusted edge.** The rule beats buy-and-hold in 2 of the 25.
 
-Mean Sharpe across the 25 tickers with next-open fills, each ticker from its first headline to March 2023, the period in which every stored score comes from `ProsusAI/finbert` (see [Known weaknesses](#known-weaknesses)):
+Mean Sharpe across the 25 tickers with next-open fills, each ticker from its first headline to March 2023, before the headlines scored by a second model begin (see [Known weaknesses](#known-weaknesses)):
 
 | Signal | Net of costs | Before costs | Time in market |
 |---|---|---|---|
@@ -347,7 +354,9 @@ How the numbers moved with each correction (mean Sharpe, net of costs):
 | Close fills, every variant over the same sessions | +0.48 | +0.25 | +0.07 | −0.01 |
 | Next-open fills | +0.48 | +0.25 | +0.07 | −0.01 |
 | Sensitivity: a headline used at the first open after its timestamp | +0.48 | +0.25 | +0.07 | −0.02 |
-| **Next-open fills, dates scored by `ProsusAI/finbert` only (the table above)** | +0.47 | +0.25 | +0.05 | −0.01 |
+| **Next-open fills, dates to March 2023 (the table above)** | +0.47 | +0.25 | +0.05 | −0.01 |
+| The same, leaving out the batch scored by the second model | +0.47 | +0.25 | +0.04 | −0.01 |
+| Next-open fills, all dates, leaving out that batch | +0.47 | +0.25 | +0.05 | −0.01 |
 
 The first row reproduces the published table on prices up to 30 July 2026, the last session before it was made: +0.515, +0.269, +0.059 and −0.012 against the published +0.52, +0.27, +0.06 and −0.01 (the old script printed three decimals and the first was rounded up). The corrections change the claims more than the numbers: a 3-day average crossing zero is a slow signal, so filling at the next open instead of the same close costs it little.
 
@@ -355,7 +364,7 @@ What this does not show:
 
 - The 25 names are today's large caps, chosen with hindsight. Buy-and-hold is flattered, and nothing here says how the rule does on companies that failed.
 - Ticker tags in the corpus are noisy. Of the 4,059 `META` headlines dated before the company took that ticker in June 2022, 1,015 mention Facebook; `V` has 972 headlines dated before the stock was listed (those have no session to belong to and are left out). Some of what is averaged into a ticker's sentiment is about something else.
-- The period from April 2023 is left out of the main table because its scores come from a different model. Including it gives the "Next-open fills" row above: the same picture.
+- The period from April 2023 is left out of the main table because most of its scores come from a different model. Including it gives the "Next-open fills" row above. Before April 2023, 4.3% of these stocks' index rows (23,050 of 539,979) also carry a score from that model's batch; leaving the batch out altogether gives the last two rows, where every score comes from `ProsusAI/finbert`. The picture is the same in each: with the batch left out the rule still beats buy-and-hold in 2 of the 25 on either set of dates, and to three decimals the only net figure in the main table that moves is sentiment alone, from +0.049 to +0.045.
 - It is a long/cash rule on single stocks. A cross-sectional long/short test, or an intraday one, could come out differently and is not done here.
 - Whether the analyzer's "what happened after similar headlines" figures carry any information is a separate question that this repository does not test.
 

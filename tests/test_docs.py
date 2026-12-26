@@ -75,7 +75,9 @@ def test_readme_setup_comparison_matches_the_summary():
         "same_close_trimmed": "Close fills, every variant over the same sessions",
         "next_open_all_dates": "Next-open fills",
         "pre_open_all_dates": "Sensitivity: a headline used at the first open after its timestamp",
-        "next_open": "Next-open fills, dates scored by `ProsusAI/finbert` only (the table above)",
+        "next_open": "Next-open fills, dates to March 2023 (the table above)",
+        "next_open_one_model": "The same, leaving out the batch scored by the second model",
+        "next_open_one_model_all_dates": "Next-open fills, all dates, leaving out that batch",
     }
     assert set(labels) == set(setups)
     for key, label in labels.items():
@@ -146,7 +148,28 @@ def test_readme_coverage_and_corrections_figures_match_the_summary():
             f"in the market, against {pct(trend['time_in_market'])} for the trend filter alone)") in text
     assert v["scorer_change_date"] == "2023-04-01"
     table = pd.read_csv(REPO / "results" / "validation_by_ticker.csv")
-    assert (table[table["setup"] == "next_open"]["end"] < v["scorer_change_date"]).all()
+    for setup in ("next_open", "next_open_one_model"):
+        assert (table[table["setup"] == setup]["end"] < v["scorer_change_date"]).all()
+    assert (table[table["setup"] == "next_open_one_model_all_dates"]["end"] > v["scorer_change_date"]).any()
+
+    # how far the batch scored by the other model reaches into these tickers, and what leaving it out changes
+    setups = v["setups"]
+    reach = v["other_model_batch"]["reach_in_these_tickers"]["before_change_date"]
+    main, one, one_all = setups["next_open"], setups["next_open_one_model"], setups["next_open_one_model_all_dates"]
+    beats = one["beats_buy_and_hold"]["sentiment_and_trend"]
+    assert beats == one_all["beats_buy_and_hold"]["sentiment_and_trend"] and one["tickers"] == one_all["tickers"] == n
+    for sentence in (
+        f"Before April 2023, {pct(reach['with_other_model_score'] / reach['index_rows'], 1)} of these stocks' index "
+        f"rows ({reach['with_other_model_score']:,} of {reach['index_rows']:,}) also carry a score from that model's batch",
+        f"with the batch left out the rule still beats buy-and-hold in {beats} of the {n} on either set of dates",
+        f"the only net figure in the main table that moves is sentiment alone, from "
+        f"{sg(main['mean_sharpe_net']['sentiment'], 3)} to {sg(one['mean_sharpe_net']['sentiment'], 3)}",
+    ):
+        assert sentence in text, sentence
+    for variant, value in main["mean_sharpe_net"].items():
+        same = round(value, 3) == round(one["mean_sharpe_net"][variant], 3)
+        assert same == (variant != "sentiment"), variant
+    assert reach["of_which_averaged_with_this_model"] <= reach["with_other_model_score"] <= reach["index_rows"]
 
 
 def test_summary_agrees_with_the_per_ticker_table():
@@ -188,28 +211,64 @@ def test_readme_model_tables_match_the_probe_file():
 def test_readme_two_model_figures_match_the_probe_file():
     st = load("model_probe.json")["stored_scores"]
     text = readme()
-    before, after = st["before"], st["after"]
-    for row in (
-        f"| before April 2023 | {pct(before['this_model_reproduces'], 1)} | {pct(before['other_model_reproduces'], 1)} |",
-        f"| from April 2023 | {pct(after['this_model_reproduces'], 1)} | {pct(after['other_model_reproduces'], 1)} |",
-        f"| Stored scores dated | Reproduced by `{st['this_model']}` | Reproduced by `{st['other_model']}` |",
-    ):
+    batch = st["other_model_source_file"]
+    assert (f"| Part of the scored file | Rows | Reproduced by `{st['this_model']}` "
+            f"| Reproduced by `{st['other_model']}` |") in text
+    dated = {"before": "dated before April 2023", "from": "dated from April 2023"}
+    for g in st["groups"]:
+        name = f"`{batch}`" if g["source"] == batch else "All other sources"
+        row = (f"| {name}, {dated[g['dated']]} | {g['rows']:,} | {pct(g['this_model_reproduces'], 1)} "
+               f"| {pct(g['other_model_reproduces'], 1)} |")
         assert row in text, row
-    rows, zero = st["index_rows_from_change_date"], st["share_of_ticker_tagged_scores_within_0.01_of_zero"]
+    by = {(g["source"] == batch, g["dated"]): g for g in st["groups"]}
+    assert len(by) == len(st["groups"]) == 4
+    zero = {k: pct(g["share_within_0.01_of_zero"], 1) for k, g in by.items()}
+    ix = st["index"]
+    before, late = ix["by_date"]["before"], ix["by_date"]["from"]
     for sentence in (
-        f"({before['headlines']} short headlines sampled on each side, from {len(st['sample']['tickers'])} tickers",
-        f"{rows['all']:,} of them or {pct(rows['share_of_index'], 1)} of the index",
-        f"{pct(zero['after'], 1)} of those ticker-tagged scores are within 0.01 of zero, against {pct(zero['before'], 1)} before",
-        f"({pct(rows['share_of_index'], 1)} of the index) were scored with a different model, `{st['other_model']}`",
+        f"`{batch}` ({st['other_model_rows']:,} rows)",
+        f"copies of {by[(True, 'before')]['rows'] / 1e6:.1f} million of the Kaggle headlines",
+        f"({st['sample']['headlines_per_group']} short headlines sampled from each part; a score counts as "
+        f"reproduced if it is within {st['sample']['tolerance']}.)",
+        f"{zero[(True, 'before')]} and {zero[(True, 'from')]} of the batch's scores are within 0.01 of zero in the "
+        f"two periods, against {zero[(False, 'before')]} and {zero[(False, 'from')]} for the other sources",
+        f"so the batch reaches {ix['with_other_model_score']:,} of its rows ({pct(ix['share_with_other_model_score'], 1)})",
+        f"- {pct(late['share_with_other_model_score'], 1)} of the rows dated from April 2023 on carry that model's score.",
+        f"- {pct(before['share_with_other_model_score'], 1)} of the earlier rows do, most of them "
+        f"({before['averaged_with_this_model']:,} of {before['other_model_only'] + before['averaged_with_this_model']:,}) "
+        f"as an average",
+        f"moves the stored score by {before['mean_shift_where_averaged']:.2f} on average and changes its sign in "
+        f"{pct(before['share_changing_sign_where_averaged'], 1)} of cases",
+        # the corrections table and the data section say the same thing
+        f"It reaches {pct(ix['share_with_other_model_score'], 1)} of the index: "
+        f"{pct(late['share_with_other_model_score'], 1)} of the rows dated from April 2023 on and "
+        f"{pct(before['share_with_other_model_score'], 1)} of the earlier ones.",
+        f"except for one batch of {st['other_model_rows'] / 1e6:.1f} million rows scored with a different model, "
+        f"`{st['other_model']}`",
     ):
         assert sentence in text, sentence
-    assert before["headlines"] == after["headlines"]
-    assert rows["all"] == rows["ticker_tagged"] + rows["market_bucket"]
-    # the finding itself
-    assert before["this_model_reproduces"] > 0.9 > 0.2 > before["other_model_reproduces"]
-    assert after["other_model_reproduces"] > 0.9 > 0.2 > after["this_model_reproduces"]
+    # the finding itself: that batch reproduces with the other model only, every other source with this one only,
+    # on both sides of the date
+    for g in st["groups"]:
+        assert g["headlines"] == st["sample"]["headlines_per_group"]
+        ours, theirs = g["this_model_reproduces"], g["other_model_reproduces"]
+        if g["source"] == batch:
+            assert theirs > 0.95 and ours < 0.3, g
+        else:
+            assert ours > 0.95 and theirs < 0.3, g
+    assert st["other_model_rows"] == sum(g["rows"] for g in st["groups"] if g["source"] == batch)
+    assert ix["rows"] == before["rows"] + late["rows"]
+    assert ix["with_other_model_score"] == sum(d["other_model_only"] + d["averaged_with_this_model"]
+                                                for d in (before, late))
+    # "most" in both places it is used
+    assert late["share_with_other_model_score"] > 0.5
+    assert before["averaged_with_this_model"] > before["other_model_only"]
+    # the claim this replaced ("everything from April 2023") must not come back
+    assert "of the index) were scored with a different model" not in text
+    assert "every stored score comes from" not in text
     import headline_analyzer as ha
     assert str(ha.SCORER_CHANGE_DATE.date()) == st["change_date"]
+    assert ha.OTHER_MODEL_SOURCE == batch
 
 
 def test_the_lead_example_is_one_the_model_reads_correctly():
@@ -236,11 +295,14 @@ def test_committed_validation_matches_a_fresh_run():
     import backtester as bt
     import validate_threshold as vt
     cached = all(os.path.exists(os.path.join(vt.PRICE_CACHE, f"{t}.parquet")) for t in vt.UNIVERSE)
-    if not (os.path.exists(bt.INDEX_PATH) and cached):
-        pytest.skip("needs the headline index and the cached prices")
-    frames, coverage = vt.build_frames(sorted(vt.UNIVERSE))
+    if not (os.path.exists(bt.INDEX_PATH) and os.path.exists(bt.PARQUET_PATH) and cached):
+        pytest.skip("needs the headline index, the scored file and the cached prices")
+    one_model, reach = vt.single_model_headlines(vt.UNIVERSE)
+    frames, coverage = vt.build_frames(sorted(vt.UNIVERSE), one_model=one_model)
     committed = load("validation_summary.json")
     assert coverage == committed["coverage"]
+    assert reach == committed["other_model_batch"]["reach_in_these_tickers"]
+    assert set(frames) == set(committed["setups"]) and all(frames.values())
     for setup, by_ticker in frames.items():
         rows = pd.DataFrame([r for t, f in by_ticker.items() for r in vt.variant_rows(setup, t, f)])
         for variant, mean in committed["setups"][setup]["mean_sharpe_net"].items():

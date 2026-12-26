@@ -59,12 +59,17 @@ DATA_DIR = _resolve_data_dir()
 PARQUET_PATH = os.path.join(DATA_DIR, "STARK_SCORED_FIXED.parquet")
 INDEX_PATH = os.path.join(DATA_DIR, "headline_index.parquet")
 
-# The stored scores come from two models. Headlines dated before this were
-# scored with ProsusAI/finbert, the model used for live scoring here. Those
-# dated from it on were scored with yiyanghkust/finbert-tone, which calls most
-# news headlines neutral (a score near zero) and is far more extreme on the
-# rest. The two are not on the same scale. See "Known weaknesses" in the README;
-# model_probe.py --stored shows how this was established.
+# The stored scores come from two models. One batch of the scored file, the
+# rows whose source_file is OTHER_MODEL_SOURCE, was scored with
+# yiyanghkust/finbert-tone, which calls most news headlines neutral (a score
+# near zero) and is far more extreme on the rest. Every other row was scored
+# with ProsusAI/finbert, the model used for live scoring here. The two are not
+# on the same scale. That batch's own headlines start in April 2023, so from
+# SCORER_CHANGE_DATE on most stored scores come from the other model. It also
+# holds copies of some 2009 to 2020 headlines, and the index averages the
+# copies of a headline, so a few earlier scores are a mix of the two. See
+# "Known weaknesses" in the README; model_probe.py --stored measures all of it.
+OTHER_MODEL_SOURCE = "sentiment_scores_2026.csv"
 SCORER_CHANGE_DATE = pd.Timestamp("2023-04-01")
 
 # ── FinBERT lazy singleton ───────────────────────────────────────────────────
@@ -594,7 +599,7 @@ def render_output(ticker: str, headline: str, keywords: list[str],
     if not matches.empty and "date" in matches.columns:
         late = int((pd.to_datetime(matches["date"]) >= SCORER_CHANGE_DATE).sum())
         if late:
-            console.print(f"  [{NEON_YELLOW}]{late} of them are dated from April 2023 on: their stored scores come "
+            console.print(f"  [{NEON_YELLOW}]{late} of them are dated from April 2023 on, where most stored scores come "
                           f"from a different model and are not on the live score's scale (README, Known weaknesses).[/]")
     console.print()
 
